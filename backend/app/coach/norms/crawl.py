@@ -29,6 +29,7 @@ from typing import Any
 import httpx
 import structlog
 from sqlalchemy import select, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.coach.norms import (
@@ -42,7 +43,7 @@ from app.coach.norms import (
 )
 from app.coach.norms.db import ensure_schema, service_user
 from app.db.models import Color, Game, GameSource, User
-from app.importers.http import RetryPolicy, get_with_retry
+from app.importers.http import RetryPolicy, SourceError, get_with_retry
 from app.importers.sources import SourceGame, convert
 from app.importers.store import insert_games
 from app.review.game_rating import TimeClass, time_class
@@ -57,6 +58,11 @@ USER_AGENT = "ChessReview/0.1 (self-hosted game review; rating-group sample, 1 r
 MAX_NEW_OPPONENTS = 40
 _ARCHIVE_RE = re.compile(r"/games/(\d{4})/(\d{2})/?$")
 _GAME_URL_RE = re.compile(r"/game/(live|daily)/(\d+)")
+
+
+# После обрыва БД или сети — пауза и следующий шаг.
+RETRY_WAIT_S = 30.0
+RECOVERABLE: tuple[type[Exception], ...] = (SQLAlchemyError, OSError, SourceError, httpx.HTTPError)
 
 
 class PlayerGoneError(Exception):
@@ -572,6 +578,36 @@ async def next_trajectory(session: AsyncSession) -> str | None:
 # --- Цикл -------------------------------------------------------------------------------------
 
 
+async def _crawl_step(
+    norms_maker: async_sessionmaker[AsyncSession],
+    fetcher: Fetcher,
+    user: User,
+    step: int,
+    *,
+    targets: SampleTargets,
+    trajectory_every: int,
+    trajectories: bool,
+) -> bool:
+    """Один шаг; False — делать больше нечего."""
+    async with norms_maker() as session:
+        deficits = await load_deficits(session, targets)
+        player = await next_player(session, deficits)
+        if player is not None:
+            taken = await sample_player(
+                session, fetcher, user, player, deficits=deficits, targets=targets
+            )
+            log.info(
+                "norms.crawl.sampled", step=step, taken=taken, requests=fetcher.requests,
+                open_groups=len(deficits.ranked()),
+            )  # fmt: skip
+        if trajectories and (player is None or step % trajectory_every == 0):
+            traj = await next_trajectory(session)
+            if traj is not None:
+                await trajectory_player(session, fetcher, traj, targets)
+                return True
+        return player is not None
+
+
 async def crawl(
     norms_maker: async_sessionmaker[AsyncSession],
     work_maker: async_sessionmaker[AsyncSession] | None,
@@ -581,6 +617,7 @@ async def crawl(
     trajectory_every: int = 3,
     max_steps: int | None = None,
     trajectories: bool = True,
+    retry_wait_s: float = RETRY_WAIT_S,
 ) -> None:
     """Шаг — один игрок выборки; каждый `trajectory_every`-й шаг (и когда выборка набрана) —
     ещё траектория одного игрока. Выход — когда делать нечего или исчерпан `max_steps`."""
@@ -595,23 +632,15 @@ async def crawl(
     step = 0
     while max_steps is None or step < max_steps:
         step += 1
-        async with norms_maker() as session:
-            deficits = await load_deficits(session, targets)
-            player = await next_player(session, deficits)
-            if player is not None:
-                taken = await sample_player(
-                    session, fetcher, user, player, deficits=deficits, targets=targets
-                )
-                log.info(
-                    "norms.crawl.sampled", step=step, taken=taken, requests=fetcher.requests,
-                    open_groups=len(deficits.ranked()),
-                )  # fmt: skip
-            if trajectories and (player is None or step % trajectory_every == 0):
-                traj = await next_trajectory(session)
-                if traj is not None:
-                    await trajectory_player(session, fetcher, traj, targets)
-                elif player is None:
-                    break
-            elif player is None:
+        try:
+            if not await _crawl_step(
+                norms_maker, fetcher, user, step,
+                targets=targets, trajectory_every=trajectory_every, trajectories=trajectories,
+            ):  # fmt: skip
                 break
+        except RECOVERABLE as exc:
+            # Обрыв БД (перезапуск Postgres) или сети: шаг не засчитан, игрок остался в очереди;
+            # новая сессия на следующем шаге переподключится (`pool_pre_ping`).
+            log.warning("norms.crawl.retry", error=f"{type(exc).__name__}: {exc}"[:300])
+            await asyncio.sleep(retry_wait_s)
     log.info("norms.crawl.finished", steps=step, requests=fetcher.requests)
