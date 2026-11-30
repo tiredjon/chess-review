@@ -74,6 +74,7 @@ from app.db.models import (
     EndgameAttempt,
     Game,
     GameSource,
+    LibraryPuzzle,
     Move,
     Puzzle,
     PuzzleAttempt,
@@ -82,6 +83,7 @@ from app.db.models import (
     TrainerCard,
     UserCourse,
 )
+from app.puzzles.library import LibraryFilters, library_count
 from app.stats.queries import time_class_sql
 
 REBUILD_INTERVAL = timedelta(hours=1)
@@ -184,9 +186,12 @@ def _puzzles_stmt(uid: uuid.UUID, p: dict[str, Any], start: datetime, end: datet
     if p.get("theme"):
         stmt = stmt.where(Puzzle.themes.contains([str(p["theme"])]))
     if p.get("phase") or p.get("eco"):
-        stmt = stmt.join(Move, Move.id == Puzzle.move_id)
+        # Пазл библиотеки Lichess — без хода-источника, фаза у него своя.
+        stmt = stmt.outerjoin(Move, Move.id == Puzzle.move_id).outerjoin(
+            LibraryPuzzle, LibraryPuzzle.id == Puzzle.library_id
+        )
     if p.get("phase"):
-        stmt = stmt.where(Move.phase == p["phase"])
+        stmt = stmt.where(or_(Move.phase == p["phase"], LibraryPuzzle.phase == p["phase"]))
     if p.get("eco"):
         stmt = (
             stmt.join(Analysis, Analysis.id == Move.analysis_id)
@@ -340,7 +345,7 @@ async def availability(session: AsyncSession, user_id: uuid.UUID, rating: int) -
         (
             await session.execute(select(func.count(Puzzle.id)).where(Puzzle.user_id == user_id))
         ).scalar_one()
-    )
+    ) + await library_count(session, LibraryFilters())
     courses = await session.execute(
         select(Course.eco, Course.id)
         .join(UserCourse, UserCourse.course_id == Course.id)

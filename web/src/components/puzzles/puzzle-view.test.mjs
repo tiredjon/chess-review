@@ -2,14 +2,14 @@
 //   cd web && node --test src/components/puzzles/puzzle-view.test.mjs
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { afterAnswer, clock, filtersBody, parseView, runDuration, secondsLeft, viewHref } from "./puzzle-view.ts";
+import { afterAnswer, clock, filtersBody, originCount, parseView, runDuration, secondsLeft, viewHref } from "./puzzle-view.ts";
 
-const none = { theme: null, phase: null, eco: null };
+const none = { theme: null, phase: null, eco: null, origin: null };
 
 test("parseView: ссылка с экрана слабых мест", () => {
   assert.deepEqual(parseView({ mode: "practice", theme: "fork", phase: "endgame", eco: "b90" }), {
     mode: "practice",
-    filters: { theme: "fork", phase: "endgame", eco: "B90" },
+    filters: { theme: "fork", phase: "endgame", eco: "B90", origin: null },
   });
   assert.deepEqual(parseView({ mode: "rush", theme: "pin" }), { mode: "rush", filters: { ...none, theme: "pin" } });
 });
@@ -27,9 +27,9 @@ test("parseView: чужие значения отбрасываются, мас�
 
 test("viewHref: формат ссылки, round-trip", () => {
   assert.equal(viewHref({ mode: "srs", filters: none }), "/puzzles");
-  assert.equal(viewHref({ mode: "practice", filters: { theme: "fork", phase: null, eco: null } }), "/puzzles?mode=practice&theme=fork");
-  const view = { mode: "rush", filters: { theme: "fork", phase: "opening", eco: "C50" } };
-  assert.equal(viewHref(view), "/puzzles?mode=rush&theme=fork&phase=opening&eco=C50");
+  assert.equal(viewHref({ mode: "practice", filters: { ...none, theme: "fork" } }), "/puzzles?mode=practice&theme=fork");
+  const view = { mode: "rush", filters: { theme: "fork", phase: "opening", eco: "C50", origin: "lichess" } };
+  assert.equal(viewHref(view), "/puzzles?mode=rush&theme=fork&phase=opening&eco=C50&origin=lichess");
   assert.deepEqual(parseView(Object.fromEntries(new URL(viewHref(view), "http://x").searchParams)), view);
   // Фильтры живут и в режиме повторения.
   assert.equal(viewHref({ mode: "srs", filters: { ...none, phase: "endgame" } }), "/puzzles?phase=endgame");
@@ -63,4 +63,14 @@ test("clock и filtersBody", () => {
   assert.equal(clock(-3), "0:00");
   assert.deepEqual(filtersBody({ theme: "fork", phase: null, eco: null }), { theme: "fork" });
   assert.deepEqual(filtersBody(none), {});
+});
+
+test("origin: из ссылки, чужое отбрасывается; числа по источнику", () => {
+  assert.equal(parseView({ mode: "practice", origin: "lichess" }).filters.origin, "lichess");
+  assert.equal(parseView({ origin: "chesscom" }).filters.origin, null);
+  const row = { total: 3, library: 120 };
+  assert.equal(originCount(row, null), 123);
+  assert.equal(originCount(row, "mine"), 3);
+  assert.equal(originCount(row, "lichess"), 120);
+  assert.deepEqual(filtersBody({ ...none, origin: "mine" }), { origin: "mine" });
 });

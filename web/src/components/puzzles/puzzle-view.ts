@@ -3,13 +3,22 @@
 //
 //   Тесты: cd web && node --test src/components/puzzles/puzzle-view.test.mjs
 
-import type { Phase, PuzzleFilters, PuzzleMode, RushVariant } from "@/lib/types";
+import type { Phase, PuzzleFilters, PuzzleMode, PuzzleOrigin, RushVariant } from "@/lib/types";
 
 export type PuzzleView = { mode: PuzzleMode; filters: PuzzleFilters };
 
-export const NO_FILTERS: PuzzleFilters = { theme: null, phase: null, eco: null };
+export const NO_FILTERS: PuzzleFilters = { theme: null, phase: null, eco: null, origin: null };
 
-export const hasFilters = (filters: PuzzleFilters) => Boolean(filters.theme || filters.phase || filters.eco);
+export const hasFilters = (filters: PuzzleFilters) => Boolean(filters.theme || filters.phase || filters.eco || filters.origin);
+
+export const ORIGINS: PuzzleOrigin[] = ["mine", "lichess"];
+
+/** Сколько пазлов темы / фазы под выбранным источником: свои, библиотека или вместе. */
+export function originCount(row: { total: number; library: number }, origin: PuzzleOrigin | null): number {
+  if (origin === "mine") return row.total;
+  if (origin === "lichess") return row.library;
+  return row.total + row.library;
+}
 
 export const PHASES: Phase[] = ["opening", "middlegame", "endgame"];
 export const RUSH_VARIANTS: RushVariant[] = ["3min", "5min", "survival"];
@@ -25,18 +34,20 @@ type Query = Record<string, string | string[] | undefined>;
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-/** Режим и фильтры из `?mode=&theme=&phase=&eco=`; неизвестное — по умолчанию (`srs`, без фильтра). */
+/** Режим и фильтры из `?mode=&theme=&phase=&eco=&origin=`; неизвестное — по умолчанию (`srs`, без фильтра). */
 export function parseView(query: Query): PuzzleView {
   const mode = first(query.mode);
   const theme = first(query.theme);
   const phase = first(query.phase);
   const eco = first(query.eco);
+  const origin = first(query.origin);
   return {
     mode: mode === "practice" || mode === "rush" ? mode : "srs",
     filters: {
       theme: theme && THEME.test(theme) ? theme : null,
       phase: PHASES.find((p) => p === phase) ?? null,
       eco: eco && ECO.test(eco) ? eco.toUpperCase() : null,
+      origin: ORIGINS.find((o) => o === origin) ?? null,
     },
   };
 }
@@ -48,6 +59,7 @@ export function viewHref({ mode, filters }: PuzzleView): string {
   if (filters.theme) query.set("theme", filters.theme);
   if (filters.phase) query.set("phase", filters.phase);
   if (filters.eco) query.set("eco", filters.eco);
+  if (filters.origin) query.set("origin", filters.origin);
   const qs = query.toString();
   return qs ? `/puzzles?${qs}` : "/puzzles";
 }
@@ -83,10 +95,11 @@ export function clock(totalSeconds: number): string {
 }
 
 /** Фильтры для тела `POST /puzzles/rush`: только заданные. */
-export function filtersBody(filters: PuzzleFilters): Partial<{ theme: string; phase: Phase; eco: string }> {
-  const body: Partial<{ theme: string; phase: Phase; eco: string }> = {};
+export function filtersBody(filters: PuzzleFilters): Partial<{ theme: string; phase: Phase; eco: string; origin: PuzzleOrigin }> {
+  const body: Partial<{ theme: string; phase: Phase; eco: string; origin: PuzzleOrigin }> = {};
   if (filters.theme) body.theme = filters.theme;
   if (filters.phase) body.phase = filters.phase;
   if (filters.eco) body.eco = filters.eco;
+  if (filters.origin) body.origin = filters.origin;
   return body;
 }

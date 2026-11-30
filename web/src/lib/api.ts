@@ -220,6 +220,7 @@ export const api = {
     if (params.theme) query.set("theme", params.theme);
     if (params.phase) query.set("phase", params.phase);
     if (params.eco) query.set("eco", params.eco);
+    if (params.origin) query.set("origin", params.origin);
     const qs = query.toString();
     return request<PuzzleNext>(`/puzzles/next${qs ? `?${qs}` : ""}`);
   },

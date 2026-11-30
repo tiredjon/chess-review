@@ -4,6 +4,11 @@
 фильтрам, сначала нерешённые и с низкой коробкой; `rush` — от коротких решений к длинным.
 Попытки `practice` / `rush` пишутся с `mode`, но коробку и дату повторения не меняют, а серия
 считается только по `srs`.
+
+Библиотека Lichess (`app/puzzles/library.py`, фильтр `origin`): в `practice` и `rush` к своим
+пазлам добавляются пазлы библиотеки по рейтингу пользователя в пазлах; показанный пазл
+копируется пользователю. В повторение (`srs`) пазл библиотеки попадает после неудачной попытки
+в `practice`.
 """
 
 import uuid
@@ -28,6 +33,7 @@ from app.api.schemas import (
     PuzzleMode,
     PuzzleNextOut,
     PuzzleOpeningStat,
+    PuzzleOrigin,
     PuzzleOut,
     PuzzlePhaseStat,
     PuzzleSource,
@@ -40,7 +46,18 @@ from app.api.schemas import (
     RushRunOut,
     RushVariant,
 )
-from app.db.models import Analysis, Color, Game, Move, Puzzle, PuzzleAttempt, PuzzleRushRun
+from app.db.models import (
+    Analysis,
+    Color,
+    Game,
+    LibraryPuzzle,
+    Move,
+    Puzzle,
+    PuzzleAttempt,
+    PuzzleRushRun,
+    User,
+)
+from app.puzzles import library
 from app.puzzles.rush import (
     RunInvalidError,
     attempt_window,
@@ -68,26 +85,40 @@ def _now() -> datetime:
 
 
 def _with_source_joins[*Ts](stmt: Select[*Ts]) -> Select[*Ts]:
-    """Пазл → ход-источник → разбор → партия (все связи необязательны)."""
+    """Пазл → ход-источник → разбор → партия, пазл → пазл библиотеки (все связи
+    необязательны)."""
     return (
         stmt.select_from(Puzzle)
         .outerjoin(Move, Move.id == Puzzle.move_id)
         .outerjoin(Analysis, Analysis.id == Move.analysis_id)
         .outerjoin(Game, Game.id == Analysis.game_id)
+        .outerjoin(LibraryPuzzle, LibraryPuzzle.id == Puzzle.library_id)
     )
 
 
 def _filter_conditions(filters: PuzzleFilters) -> list[ColumnElement[bool]]:
-    """Тема — в `themes` пазла, фаза — хода-источника, дебют — партии. Пазл без хода-источника
-    (разбор удалён) под фильтр фазы или дебюта не попадает."""
+    """Тема — в `themes` пазла, фаза — хода-источника (у пазла библиотеки — по Lichess),
+    дебют — партии, `origin` — своя партия или библиотека. Пазл без хода-источника (разбор
+    удалён) под фильтр дебюта не попадает."""
     conditions: list[ColumnElement[bool]] = []
     if filters.theme is not None:
         conditions.append(Puzzle.themes.contains([filters.theme]))
     if filters.phase is not None:
-        conditions.append(Move.phase == filters.phase)
+        conditions.append(or_(Move.phase == filters.phase, LibraryPuzzle.phase == filters.phase))
     if filters.eco is not None:
         conditions.append(Game.opening_eco == filters.eco)
+    if filters.origin == "mine":
+        conditions.append(Puzzle.library_id.is_(None))
+    elif filters.origin == "lichess":
+        conditions.append(Puzzle.library_id.is_not(None))
     return conditions
+
+
+def _library_filters(filters: PuzzleFilters) -> library.LibraryFilters | None:
+    """Фильтры для библиотеки; None — библиотека под них не подходит (свои или дебют ECO)."""
+    if filters.origin == "mine" or filters.eco is not None:
+        return None
+    return library.LibraryFilters(theme=filters.theme, phase=filters.phase)
 
 
 async def _streak(session: AsyncSession, user_id: uuid.UUID) -> int:
@@ -108,24 +139,32 @@ async def _streak(session: AsyncSession, user_id: uuid.UUID) -> int:
     return streak or 0
 
 
+# Новый для повторения — свой пазл, который ещё не решался. Пазл библиотеки без даты
+# повторения в повторение не идёт (он решался в «По темам» или «На время» верно).
+_IS_NEW = and_(Puzzle.next_review_at.is_(None), Puzzle.library_id.is_(None))
+
+
 async def _counts(
-    session: AsyncSession, user_id: uuid.UUID, now: datetime, filters: PuzzleFilters
+    session: AsyncSession, user: User, now: datetime, filters: PuzzleFilters
 ) -> PuzzleCounts:
     stmt = _with_source_joins(
         select(
             func.count().filter(Puzzle.next_review_at <= now).label("due"),
-            func.count().filter(Puzzle.next_review_at.is_(None)).label("new"),
+            func.count().filter(_IS_NEW).label("new"),
             func.count().label("total"),
             func.min(Puzzle.next_review_at).filter(Puzzle.next_review_at > now).label("next"),
         )
-    ).where(Puzzle.user_id == user_id, *_filter_conditions(filters))
+    ).where(Puzzle.user_id == user.id, *_filter_conditions(filters))
     row = (await session.execute(stmt)).one()
+    lib_filters = _library_filters(filters)
     return PuzzleCounts(
         due=row.due,
         new=row.new,
         total=row.total,
-        streak=await _streak(session, user_id),
+        streak=await _streak(session, user.id),
         next_review_at=row.next,
+        library=0 if lib_filters is None else await library.library_count(session, lib_filters),
+        puzzle_rating=user.puzzle_rating,
     )
 
 
@@ -148,6 +187,7 @@ async def next_puzzle(  # noqa: PLR0917
     theme: PuzzleTheme | None = None,
     phase: Phase | None = None,
     eco: PuzzleEco | None = None,
+    origin: PuzzleOrigin | None = None,
 ) -> PuzzleNextOut:
     """Следующий пазл по режиму и фильтрам (`theme`, `phase` хода-источника, `eco` партии).
 
@@ -158,23 +198,42 @@ async def next_puzzle(  # noqa: PLR0917
     - `rush`: любые подходящие, от коротких решений к длинным (внутри длины — вперемешку).
 
     `exclude` — уже показанные клиентом в этой сессии: повторов в нём не бывает.
-    `counts` считаются среди пазлов под фильтрами."""
+    `counts` считаются среди пазлов под фильтрами. Библиотека и `origin` — см. `_choose`."""
     now = _now()
-    filters = PuzzleFilters(theme=theme, phase=phase, eco=eco)
-    prev = aliased(Move)
+    filters = PuzzleFilters(theme=theme, phase=phase, eco=eco, origin=origin)
+    puzzle = await _choose(session, user, mode, filters, exclude, now)
+    if puzzle is not None:
+        await session.commit()
+    counts = await _counts(session, user, now, filters)
+    if puzzle is None:
+        return PuzzleNextOut(puzzle=None, counts=counts)
+    return PuzzleNextOut(puzzle=await _puzzle_out(session, puzzle), counts=counts)
+
+
+async def _own(  # noqa: PLR0917
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    mode: PuzzleMode,
+    filters: PuzzleFilters,
+    exclude: list[uuid.UUID],
+    now: datetime,
+    *,
+    unsolved_only: bool = False,
+) -> Puzzle | None:
     due = Puzzle.next_review_at <= now
     stmt = (
-        _with_source_joins(select(Puzzle, Move, Game, prev))
-        .outerjoin(prev, and_(prev.analysis_id == Move.analysis_id, prev.ply == Move.ply - 1))
-        .where(Puzzle.user_id == user.id, *_filter_conditions(filters))
+        _with_source_joins(select(Puzzle))
+        .where(Puzzle.user_id == user_id, *_filter_conditions(filters))
         .limit(1)
     )
     recent = (Game.played_at.desc().nulls_last(), Move.ply, Puzzle.id)
     if mode == SRS:
-        stmt = stmt.where(or_(due, Puzzle.next_review_at.is_(None))).order_by(
+        stmt = stmt.where(or_(due, _IS_NEW)).order_by(
             case((due, 0), else_=1), Puzzle.next_review_at, *recent
         )
     elif mode == PRACTICE:
+        if unsolved_only:
+            stmt = stmt.where(~Puzzle.solved, Puzzle.library_id.is_(None))
         stmt = stmt.order_by(
             Puzzle.solved, Puzzle.box, Puzzle.last_attempt_at.asc().nulls_first(), *recent
         )
@@ -182,12 +241,68 @@ async def next_puzzle(  # noqa: PLR0917
         stmt = stmt.order_by(SOLUTION_LENGTH, func.random())
     if exclude:
         stmt = stmt.where(Puzzle.id.not_in(exclude))
-    found = (await session.execute(stmt)).one_or_none()
-    counts = await _counts(session, user.id, now, filters)
-    if found is None:
-        return PuzzleNextOut(puzzle=None, counts=counts)
+    return await session.scalar(stmt)
 
-    puzzle, move, game, prev_move = found
+
+async def _from_library(
+    session: AsyncSession, user: User, filters: library.LibraryFilters, rating: int
+) -> Puzzle | None:
+    item = await library.pick(session, user.id, rating, filters)
+    if item is None:
+        return None
+    async with session.begin_nested():
+        return await library.materialize(session, user.id, item)
+
+
+async def _choose(  # noqa: PLR0917
+    session: AsyncSession,
+    user: User,
+    mode: PuzzleMode,
+    filters: PuzzleFilters,
+    exclude: list[uuid.UUID],
+    now: datetime,
+) -> Puzzle | None:
+    """Свои пазлы или библиотека — по режиму и `origin`:
+
+    - `srs`: только уже свои (в том числе пазлы библиотеки после неудачной попытки);
+    - `practice`: без `origin` — сначала свои нерешённые, затем новые из библиотеки, затем
+      свои решённые; `lichess` — только новые из библиотеки;
+    - `rush`: без `origin` и с `lichess` — библиотека от рейтинга минус `RUSH_START`, с каждым
+      пазлом забега (`exclude`) сложнее; если библиотека пуста — свои."""
+    lib_filters = _library_filters(filters)
+    if mode == SRS or lib_filters is None:
+        return await _own(session, user.id, mode, filters, exclude, now)
+    rating = await library.user_rating(session, user)
+    if mode == RUSH:
+        rush_rating = rating - library.RUSH_START + library.RUSH_STEP * len(exclude)
+        found = await _from_library(session, user, lib_filters, rush_rating)
+        if found is None and filters.origin is None:
+            found = await _own(session, user.id, mode, filters, exclude, now)
+        return found
+    if filters.origin is None:
+        own = await _own(session, user.id, mode, filters, exclude, now, unsolved_only=True)
+        if own is not None:
+            return own
+    found = await _from_library(session, user, lib_filters, rating)
+    if found is None and filters.origin is None:
+        found = await _own(session, user.id, mode, filters, exclude, now)
+    return found
+
+
+async def _puzzle_out(session: AsyncSession, puzzle: Puzzle) -> PuzzleOut:
+    prev = aliased(Move)
+    move, game, prev_move, item = (
+        await session.execute(
+            select(Move, Game, prev, LibraryPuzzle)
+            .select_from(Puzzle)
+            .outerjoin(Move, Move.id == Puzzle.move_id)
+            .outerjoin(Analysis, Analysis.id == Move.analysis_id)
+            .outerjoin(Game, Game.id == Analysis.game_id)
+            .outerjoin(prev, and_(prev.analysis_id == Move.analysis_id, prev.ply == Move.ply - 1))
+            .outerjoin(LibraryPuzzle, LibraryPuzzle.id == Puzzle.library_id)
+            .where(Puzzle.id == puzzle.id)
+        )
+    ).one()
     board = chess.Board(puzzle.fen)
     source = None
     if move is not None and game is not None:
@@ -206,21 +321,25 @@ async def next_puzzle(  # noqa: PLR0917
         last_move = PuzzleLastMove(
             uci=prev_move.uci, san=prev_move.san, fen_before=prev_move.fen_before
         )
-    return PuzzleNextOut(
-        puzzle=PuzzleOut(
-            id=puzzle.id,
-            fen=puzzle.fen,
-            color=Color.WHITE if board.turn == chess.WHITE else Color.BLACK,
-            themes=puzzle.themes,
-            player_moves=(len(puzzle.solution_uci) + 1) // 2,
-            hints=[uci[:2] for uci in puzzle.solution_uci[::2]],
-            box=puzzle.box,
-            attempts=puzzle.attempts,
-            next_review_at=puzzle.next_review_at,
-            last_move=last_move,
-            source=source,
-        ),
-        counts=counts,
+    elif item is not None:
+        setup = chess.Move.from_uci(item.moves_uci[0])
+        last_move = PuzzleLastMove(
+            uci=setup.uci(), san=chess.Board(item.fen).san(setup), fen_before=item.fen
+        )
+    return PuzzleOut(
+        id=puzzle.id,
+        fen=puzzle.fen,
+        color=Color.WHITE if board.turn == chess.WHITE else Color.BLACK,
+        themes=puzzle.themes,
+        player_moves=(len(puzzle.solution_uci) + 1) // 2,
+        hints=[uci[:2] for uci in puzzle.solution_uci[::2]],
+        box=puzzle.box,
+        attempts=puzzle.attempts,
+        next_review_at=puzzle.next_review_at,
+        last_move=last_move,
+        source=source,
+        lichess_id=None if item is None else item.id,
+        rating=None if item is None else item.rating,
     )
 
 
@@ -268,22 +387,38 @@ async def puzzle_themes(session: SessionDep, user: CurrentUser) -> PuzzleThemesO
         .group_by(Game.opening_eco)
         .order_by(func.count().desc(), Game.opening_eco)
     )
+    lib_themes, lib_phases = await library.cached_counts(session)
+    themes = [
+        PuzzleThemeStat(
+            theme=r.theme,
+            total=r.total,
+            due=r.due,
+            solved=r.solved,
+            library=lib_themes.get(r.theme, 0),
+        )
+        for r in theme_rows
+    ]
+    own = {stat.theme for stat in themes}
+    themes += [
+        PuzzleThemeStat(theme=theme, total=0, due=0, solved=0, library=count)
+        for theme, count in sorted(lib_themes.items(), key=lambda kv: (-kv[1], kv[0]))
+        if theme not in own
+    ]
     return PuzzleThemesOut(
-        themes=[
-            PuzzleThemeStat(theme=r.theme, total=r.total, due=r.due, solved=r.solved)
-            for r in theme_rows
-        ],
+        themes=themes,
         phases=[
             PuzzlePhaseStat(
                 phase=phase,
                 total=by_phase[phase].total if phase in by_phase else 0,
                 solved=by_phase[phase].solved if phase in by_phase else 0,
+                library=lib_phases.get(phase, 0),
             )
             for phase in Phase
         ],
         openings=[
             PuzzleOpeningStat(eco=eco, name=name, total=total) for eco, name, total in opening_rows
         ],
+        puzzle_rating=user.puzzle_rating,
     )
 
 
@@ -317,6 +452,32 @@ async def attempt_puzzle(
         review = schedule(puzzle.box, solved=solved, hint_used=body.hint_used, now=now)
         puzzle.box = review.box
         puzzle.next_review_at = review.next_review_at
+    elif (
+        body.mode == PRACTICE
+        and not solved
+        and puzzle.library_id is not None
+        and puzzle.next_review_at is None
+    ):
+        # Пазл библиотеки, решённый неверно в тренировке, уходит в повторение (в забеге
+        # ошибка бывает от спешки — нет).
+        review = schedule(0, solved=False, hint_used=False, now=now)
+        puzzle.box = review.box
+        puzzle.next_review_at = review.next_review_at
+    rating_before: int | None = None
+    if puzzle.library_id is not None and puzzle.attempts == 0 and body.mode != RUSH:
+        puzzle_rating = await session.scalar(
+            select(LibraryPuzzle.rating).where(LibraryPuzzle.id == puzzle.library_id)
+        )
+        if puzzle_rating is not None:
+            current = await library.user_rating(session, user)
+            rating_before = current
+            user.puzzle_rating = library.rated(
+                current,
+                user.puzzle_rated,
+                puzzle_rating,
+                solved=solved and not body.hint_used,
+            )
+            user.puzzle_rated += 1
     puzzle.attempts += 1
     puzzle.solved = solved
     puzzle.last_attempt_at = now
@@ -338,6 +499,12 @@ async def attempt_puzzle(
         box=puzzle.box,
         next_review_at=puzzle.next_review_at,
         streak=await _streak(session, user.id),
+        puzzle_rating=user.puzzle_rating,
+        rating_delta=(
+            None
+            if rating_before is None or user.puzzle_rating is None
+            else user.puzzle_rating - rating_before
+        ),
     )
 
 

@@ -2,10 +2,20 @@ import { ruPlural } from "../plural";
 
 // Тренажёр пазлов из своих ошибок. `when` — относительное время («через 3 дня»).
 export const puzzles = {
-  title: "Пазлы из ваших ошибок",
+  title: "Пазлы",
   section: "Пазл",
   heading: "Пазлы",
   headingSuffix: " из ваших ошибок",
+  // Пазлы библиотеки Lichess.
+  library: {
+    task: (total: number) =>
+      `Найдите лучший ход${total > 1 ? ` — решение в ${total} ${ruPlural(total, "ход", "хода", "ходов")}` : ""}.`,
+    // «Задача Lichess · рейтинг 1650» — ссылка на задачу на lichess.org.
+    link: (rating: number) => `Задача Lichess · рейтинг ${rating}`,
+    rating: (rating: number) => `Ваш рейтинг в пазлах: ${rating}`,
+    progress: (n: number) => `Пазл ${n}`,
+    failedNote: "Пазл вернётся на повторение.",
+  },
   counts: (due: number, fresh: number, total: number) => `повторить ${due} · новых ${fresh} · всего ${total}`,
   soundOn: "Включить звук (M)",
   soundOff: "Выключить звук (M)",
@@ -68,7 +78,10 @@ export const puzzles = {
     reset: "Сбросить фильтры",
     active: "Фильтры",
     loadError: "Не удалось загрузить темы",
-    themeTitle: (total: number, due: number, solved: number) => `Всего ${total}, пора повторить ${due}, решено ${solved}`,
+    themeTitle: (total: number, due: number, solved: number) => `Своих ${total}, пора повторить ${due}, решено ${solved}`,
+    origin: "Откуда",
+    origins: { mine: "Мои ошибки", lichess: "Lichess" } as Record<"mine" | "lichess", string>,
+    rating: (rating: number) => `рейтинг ${rating}`,
   },
   practice: {
     progress: (n: number, total: number) => `Пазл ${n} из ${total}`,
@@ -85,7 +98,7 @@ export const puzzles = {
       "5min": { title: "5 минут", text: "То же на пять минут." },
       survival: { title: "На выживание", text: "Без времени — пока не сделаете три ошибки." },
     },
-    mistakesNote: "Три ошибки — конец забега. Пазлы идут от коротких к длинным.",
+    mistakesNote: "Три ошибки — конец забега. Пазлы Lichess становятся сложнее с каждым решённым, свои — идут от коротких к длинным.",
     best: (n: number) => `Рекорд: ${n}`,
     noBest: "Рекорда пока нет",
     start: "Начать",

@@ -5,7 +5,7 @@ import { useI18n } from "@/lib/i18n/use-i18n";
 import { motifName } from "@/lib/motifs";
 import type { Phase, PuzzleFilters, PuzzleThemes } from "@/lib/types";
 import { Chip, fieldClass } from "../ui";
-import { hasFilters, NO_FILTERS } from "./puzzle-view";
+import { hasFilters, NO_FILTERS, ORIGINS, originCount } from "./puzzle-view";
 
 type Props = {
   filters: PuzzleFilters;
@@ -13,14 +13,16 @@ type Props = {
   onChange: (filters: PuzzleFilters) => void;
 };
 
-/** Выбор темы, фазы хода-источника и дебюта партии — с числами пазлов из `/puzzles/themes`. */
+/** Выбор источника (свои / Lichess), темы, фазы и дебюта партии — с числами пазлов из `/puzzles/themes`.
+ * Числа у тем и фаз — под выбранный источник; темы без пазлов в нём скрыты. Дебют (ECO) есть
+ * только у своих пазлов. */
 export function FilterBar({ filters, themes, onChange }: Props) {
   const { t } = useI18n();
   const copy = t.puzzles.filters;
-  const themeList = themes?.themes ?? [];
+  const themeList = (themes?.themes ?? []).filter((row) => originCount(row, filters.origin) > 0);
   // Тема или дебют из ссылки, которых в списке нет (все решены/удалены), всё равно видны выбранными.
   const themeRows = filters.theme && !themeList.some((row) => row.theme === filters.theme)
-    ? [...themeList, { theme: filters.theme, total: 0, due: 0, solved: 0 }]
+    ? [...themeList, { theme: filters.theme, total: 0, due: 0, solved: 0, library: 0 }]
     : themeList;
   const openings = themes?.openings ?? [];
   const openingRows = filters.eco && !openings.some((row) => row.eco === filters.eco)
@@ -31,6 +33,7 @@ export function FilterBar({ filters, themes, onChange }: Props) {
   // если выбор пришёл из ссылки. На широких экранах всегда развёрнуты.
   const [open, setOpen] = useState(!hasFilters(filters));
   const summary = [
+    filters.origin && copy.origins[filters.origin],
     filters.theme && motifName(t, filters.theme),
     filters.phase && t.common.phases[filters.phase],
     filters.eco,
@@ -54,6 +57,24 @@ export function FilterBar({ filters, themes, onChange }: Props) {
         </span>
       </button>
       <div id="puzzle-filter-body" className={`${open ? "flex" : "hidden"} flex-col gap-3 lg:flex`}>
+        <Row label={copy.origin}>
+          <Chip active={filters.origin === null} onClick={() => onChange({ ...filters, origin: null })} className="min-h-9">
+            {copy.all}
+          </Chip>
+          {ORIGINS.map((origin) => (
+            <Chip
+              key={origin}
+              active={filters.origin === origin}
+              onClick={() => onChange({ ...filters, origin: filters.origin === origin ? null : origin, eco: origin === "lichess" ? null : filters.eco })}
+              className="min-h-9"
+            >
+              {copy.origins[origin]}
+            </Chip>
+          ))}
+          {themes?.puzzle_rating != null && (
+            <span className="self-center px-1 text-sm font-semibold text-muted">{copy.rating(themes.puzzle_rating)}</span>
+          )}
+        </Row>
         <Row label={copy.theme}>
           <Chip active={filters.theme === null} onClick={() => onChange({ ...filters, theme: null })} className="min-h-9">
             {copy.all}
@@ -66,7 +87,7 @@ export function FilterBar({ filters, themes, onChange }: Props) {
               onClick={() => onChange({ ...filters, theme: filters.theme === row.theme ? null : row.theme })}
               className="min-h-9"
             >
-              {motifName(t, row.theme)} <span className="font-bold text-muted">{row.total}</span>
+              {motifName(t, row.theme)} <span className="font-bold text-muted">{compact(originCount(row, filters.origin))}</span>
             </Chip>
           ))}
         </Row>
@@ -81,10 +102,11 @@ export function FilterBar({ filters, themes, onChange }: Props) {
               onClick={() => onChange({ ...filters, phase: filters.phase === row.phase ? null : row.phase })}
               className="min-h-9"
             >
-              {t.common.phases[row.phase]} {themes && <span className="font-bold text-muted">{row.total}</span>}
+              {t.common.phases[row.phase]} {themes && <span className="font-bold text-muted">{compact(originCount(row, filters.origin))}</span>}
             </Chip>
           ))}
         </Row>
+        {filters.origin !== "lichess" && (
         <label className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <span className="text-xs font-bold uppercase tracking-wide text-muted sm:w-20 sm:shrink-0">{copy.opening}</span>
           <select
@@ -101,6 +123,7 @@ export function FilterBar({ filters, themes, onChange }: Props) {
             ))}
           </select>
         </label>
+        )}
         {hasFilters(filters) && (
           <button
             type="button"
@@ -115,11 +138,16 @@ export function FilterBar({ filters, themes, onChange }: Props) {
   );
 }
 
-const PHASE_PLACEHOLDER: { phase: Phase; total: number }[] = [
-  { phase: "opening", total: 0 },
-  { phase: "middlegame", total: 0 },
-  { phase: "endgame", total: 0 },
+const PHASE_PLACEHOLDER: { phase: Phase; total: number; library: number }[] = [
+  { phase: "opening", total: 0, library: 0 },
+  { phase: "middlegame", total: 0, library: 0 },
+  { phase: "endgame", total: 0, library: 0 },
 ];
+
+/** 12 345 → «12k»: числа библиотеки большие, на чипе хватает порядка. */
+function compact(value: number): string {
+  return value >= 10000 ? `${Math.round(value / 1000)}k` : String(value);
+}
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -135,6 +163,7 @@ export function ActiveFilters({ filters, onChange }: { filters: PuzzleFilters; o
   const { t } = useI18n();
   if (!hasFilters(filters)) return null;
   const chips: { key: keyof PuzzleFilters; label: string }[] = [];
+  if (filters.origin) chips.push({ key: "origin", label: t.puzzles.filters.origins[filters.origin] });
   if (filters.theme) chips.push({ key: "theme", label: motifName(t, filters.theme) });
   if (filters.phase) chips.push({ key: "phase", label: t.common.phases[filters.phase] });
   if (filters.eco) chips.push({ key: "eco", label: filters.eco });

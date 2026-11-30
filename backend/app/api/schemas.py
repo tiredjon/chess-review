@@ -603,6 +603,8 @@ PuzzleMode = Literal["srs", "practice", "rush"]
 # Тема — тип мотива (`common.motifs`) или `only_move` / `mate_in_n`; дебют — код ECO.
 PuzzleTheme = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")]
 PuzzleEco = Annotated[str, Field(pattern=r"^[A-Za-z0-9]{1,8}$")]
+# Откуда пазлы: `mine` — из своих партий, `lichess` — библиотека Lichess; без фильтра — оба.
+PuzzleOrigin = Literal["mine", "lichess"]
 
 
 class PuzzleSource(BaseModel):
@@ -641,6 +643,9 @@ class PuzzleOut(BaseModel):
     next_review_at: datetime | None
     last_move: PuzzleLastMove | None
     source: PuzzleSource | None
+    # Пазл библиотеки Lichess: его id (ссылка lichess.org/training/{id}) и рейтинг.
+    lichess_id: str | None = None
+    rating: int | None = None
 
 
 class PuzzleCounts(BaseModel):
@@ -653,6 +658,10 @@ class PuzzleCounts(BaseModel):
     streak: int
     # Ближайшее будущее повторение, если сейчас повторять нечего.
     next_review_at: datetime | None
+    # Пазлов библиотеки Lichess под фильтрами (0 — не импортирована или фильтр по дебюту).
+    library: int = 0
+    # Рейтинг пользователя в пазлах библиотеки (None — ещё не решал).
+    puzzle_rating: int | None = None
 
 
 class PuzzleNextOut(BaseModel):
@@ -686,6 +695,9 @@ class AttemptOut(BaseModel):
     box: int | None = None
     next_review_at: datetime | None = None
     streak: int | None = None
+    # Пазл библиотеки, первая попытка вне забега: рейтинг пользователя после неё и изменение.
+    puzzle_rating: int | None = None
+    rating_delta: int | None = None
 
 
 class PuzzleFilters(BaseModel):
@@ -696,11 +708,14 @@ class PuzzleFilters(BaseModel):
     theme: PuzzleTheme | None = None
     phase: Phase | None = None
     eco: PuzzleEco | None = None
+    origin: PuzzleOrigin | None = None
 
 
 class PuzzleThemeStat(BaseModel):
     theme: str
     total: int
+    # Пазлов этой темы в библиотеке Lichess.
+    library: int = 0
     # Пора повторить (`next_review_at` наступил).
     due: int
     # Последняя попытка решена.
@@ -711,6 +726,7 @@ class PuzzlePhaseStat(BaseModel):
     phase: Phase
     total: int
     solved: int
+    library: int = 0
 
 
 class PuzzleOpeningStat(BaseModel):
@@ -726,6 +742,8 @@ class PuzzleThemesOut(BaseModel):
     # Всегда три фазы по порядку партии, у пустой — нули.
     phases: list[PuzzlePhaseStat]
     openings: list[PuzzleOpeningStat]
+    # Рейтинг пользователя в пазлах библиотеки (None — ещё не решал).
+    puzzle_rating: int | None = None
 
 
 RushVariant = Literal["3min", "5min", "survival"]

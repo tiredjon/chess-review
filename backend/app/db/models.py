@@ -82,6 +82,10 @@ class User(Base):
     chesscom_auto_sync_since: Mapped[datetime | None]
     chesscom_synced_at: Mapped[datetime | None]
     lang: Mapped[str] = mapped_column(String(8), default="ru", server_default="ru")
+    # Рейтинг в пазлах библиотеки Lichess (`app/puzzles/library.py`): None — ещё не решал,
+    # стартовый берётся из рейтинга партий; `puzzle_rated` — сколько попыток его меняли.
+    puzzle_rating: Mapped[int | None]
+    puzzle_rated: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     games: Mapped[list["Game"]] = relationship(back_populates="user", passive_deletes=True)
@@ -304,7 +308,36 @@ class Puzzle(Base):
     # None — новый пазл (ещё не решался).
     next_review_at: Mapped[datetime | None]
     last_attempt_at: Mapped[datetime | None]
+    # Пазл из библиотеки Lichess (копия при первом показе пользователю); None — из своей
+    # партии. Такой пазл попадает в повторение только после неудачной попытки.
+    library_id: Mapped[str | None] = mapped_column(
+        ForeignKey("library_puzzles.id", ondelete="SET NULL"), index=True
+    )
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class LibraryPuzzle(Base):
+    """Пазл из открытой базы Lichess (CC0, `python -m app.puzzles.library import`): общий для
+    всех пользователей. `fen` — позиция до хода соперника `moves_uci[0]`, дальше — решение
+    (первый и последний ходы — ходы игрока). Темы — в словаре мотивов приложения."""
+
+    __tablename__ = "library_puzzles"
+    __table_args__ = (
+        Index("ix_library_puzzles_rating", "rating"),
+        Index("ix_library_puzzles_themes", "themes", postgresql_using="gin"),
+    )
+
+    id: Mapped[str] = mapped_column(String(16), primary_key=True)
+    fen: Mapped[str] = mapped_column(String(100))
+    moves_uci: Mapped[list[str]] = mapped_column(ARRAY(String(8)))
+    rating: Mapped[int]
+    rating_dev: Mapped[int] = mapped_column(sa.SmallInteger)
+    popularity: Mapped[int] = mapped_column(sa.SmallInteger)
+    plays: Mapped[int]
+    themes: Mapped[list[str]] = mapped_column(ARRAY(String(32)))
+    phase: Mapped[Phase | None] = mapped_column(str_enum(Phase, "phase"))
+    # Семейство дебюта из меток Lichess («Sicilian Defense»), если пазл из дебюта.
+    opening: Mapped[str | None] = mapped_column(String(64))
 
 
 class PuzzleAttempt(Base):
