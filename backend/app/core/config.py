@@ -129,6 +129,9 @@ class Settings(BaseSettings):
     # `chesscom_sync_max_analyses` за проход (после долгого перерыва — не всё сразу).
     chesscom_sync_interval_min: int = Field(default=10, ge=1, le=60)
     chesscom_sync_max_analyses: int = Field(default=10, ge=0)
+    # При включении разбираются и партии за столько часов до него: сыгранные перед
+    # включением (и начатые до него — время партии считается по её началу).
+    chesscom_sync_lookback_h: int = Field(default=24, ge=0, le=24 * 31)
 
     # Сессия 13 — дебюты. Lichess Opening Explorer (`app/explorer/`): база мастеров и база
     # Lichess, без токена. Lichess просит не больше одного запроса одновременно — между

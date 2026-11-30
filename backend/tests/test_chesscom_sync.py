@@ -192,6 +192,10 @@ async def test_profile_toggles_auto_sync(
     assert on.json()["chesscom_auto_sync"] is True
     since = (await get_user(db, settings)).chesscom_auto_sync_since
     assert since is not None
+    # Партии за сутки до включения тоже разбираются.
+    lookback = datetime.now(UTC) - since
+    assert timedelta(hours=settings.chesscom_sync_lookback_h) <= lookback
+    assert lookback < timedelta(hours=settings.chesscom_sync_lookback_h, minutes=1)
     assert await redis.exists(f"arq:job:{job_id(settings.default_user_id)}")
 
     # Повторное включение не сдвигает момент, с которого партии разбираются.
