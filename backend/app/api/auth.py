@@ -5,11 +5,13 @@ refresh-токен — в httpOnly-cookie с путём `/api/v1/auth`: JavaScri
 и в остальные запросы API он не уходит.
 """
 
+from datetime import UTC, datetime
 from typing import Annotated
 
+import structlog
 from fastapi import APIRouter, Cookie, Request, Response, status
 
-from app.api.deps import CurrentUser, SessionDep, SettingsDep
+from app.api.deps import ArqDep, CurrentUser, SessionDep, SettingsDep
 from app.api.errors import ApiError, ErrorCode
 from app.api.ratelimit import limit_ip
 from app.api.schemas import AuthOut, LoginIn, ProfileIn, RegisterIn, UserOut
@@ -17,7 +19,9 @@ from app.auth import service
 from app.auth.service import AuthError
 from app.auth.tokens import create_token
 from app.core.config import Settings
+from app.workers.sync import enqueue_sync
 
+log = structlog.get_logger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 REFRESH_COOKIE = "cr_refresh"
@@ -167,9 +171,13 @@ async def me(user: CurrentUser) -> UserOut:
 
 
 @router.patch("/me")
-async def update_me(body: ProfileIn, session: SessionDep, user: CurrentUser) -> UserOut:
-    """Язык (интерфейс, объяснения, итог партии) и ники Lichess / Chess.com (по ним
-    определяется цвет пользователя во вставленных PGN)."""
+async def update_me(
+    body: ProfileIn, session: SessionDep, user: CurrentUser, arq: ArqDep
+) -> UserOut:
+    """Язык (интерфейс, объяснения, итог партии), ники Lichess / Chess.com (по ним
+    определяется цвет пользователя во вставленных PGN) и автоимпорт с Chess.com.
+    Включение автоимпорта сразу ставит синхронизацию в очередь; без ника на Chess.com
+    он выключается."""
     fields = body.model_fields_set
     if "lang" in fields and body.lang is not None:
         user.lang = body.lang
@@ -177,5 +185,26 @@ async def update_me(body: ProfileIn, session: SessionDep, user: CurrentUser) -> 
         user.lichess_username = body.lichess_username or None
     if "chesscom_username" in fields:
         user.chesscom_username = body.chesscom_username or None
+    enabled = False
+    if "chesscom_auto_sync" in fields and body.chesscom_auto_sync is not None:
+        if not body.chesscom_auto_sync:
+            user.chesscom_auto_sync_since = None
+        elif not user.chesscom_username:
+            raise ApiError(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                ErrorCode.CHESSCOM_USERNAME_REQUIRED,
+                "Для автоимпорта укажите ник на Chess.com",
+            )
+        elif user.chesscom_auto_sync_since is None:
+            user.chesscom_auto_sync_since = datetime.now(UTC)
+            enabled = True
+    if not user.chesscom_username:
+        user.chesscom_auto_sync_since = None
     await session.commit()
+    if enabled:
+        # Не удалось — подхватит расписание воркера.
+        try:
+            await enqueue_sync(arq, user.id)
+        except Exception:
+            log.exception("sync.enqueue_failed", user_id=str(user.id))
     return UserOut.model_validate(user)

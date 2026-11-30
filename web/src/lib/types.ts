@@ -391,6 +391,9 @@ export type User = {
   lang: Lang;
   lichess_username: string | null;
   chesscom_username: string | null;
+  /** Автоимпорт с Chess.com: новые партии импортируются и разбираются сами. */
+  chesscom_auto_sync: boolean;
+  chesscom_synced_at: string | null;
   created_at: string;
 };
 
@@ -403,7 +406,7 @@ export type AuthOut = {
   user: User;
 };
 
-export type ProfileUpdate = Partial<Pick<User, "lang" | "lichess_username" | "chesscom_username">>;
+export type ProfileUpdate = Partial<Pick<User, "lang" | "lichess_username" | "chesscom_username" | "chesscom_auto_sync">>;
 
 export type StreamToken = { token: string; expires_in: number };
 

@@ -37,6 +37,13 @@ export const auth: Dict["auth"] = {
     lichess: "Lichess username",
     chesscom: "Chess.com username",
     usernameInvalid: "Latin letters, digits, “_” and “-”, 2 to 50 characters",
+    autoSync: "Chess.com auto-import",
+    autoSyncToggle: "Import and review new games automatically",
+    autoSyncHint: (minutes) =>
+      `A finished game shows up in your list and is queued for review within ~${minutes} minutes. Only games played after you turn this on are reviewed.`,
+    autoSyncNeedsUsername: "Save your Chess.com username first.",
+    autoSyncLast: (date) => `Last sync: ${date}`,
+    autoSyncPending: "The first sync runs within a few minutes.",
     logout: "Log out",
   },
 };

@@ -3,7 +3,7 @@
 from typing import Any, ClassVar
 
 import structlog
-from arq import func
+from arq import cron, func
 from arq.connections import RedisSettings
 
 from app.core.config import get_settings
@@ -11,7 +11,7 @@ from app.core.logging import configure_logging
 from app.db.session import Database
 from app.engine.pool import EnginePool
 from app.importers.http import make_http_client
-from app.workers import courses, imports
+from app.workers import courses, imports, sync
 from app.workers.analysis import TASK_NAME, analyze_game
 
 log = structlog.get_logger(__name__)
@@ -54,6 +54,22 @@ class WorkerSettings:
             name=courses.TASK_NAME,
             timeout=settings.course_job_timeout_s + 60,
             max_tries=3,
+        ),
+        func(
+            sync.sync_chesscom_user,
+            name=sync.TASK_NAME,
+            timeout=settings.import_job_timeout_s,
+            max_tries=3,
+        ),
+    ]
+    cron_jobs: ClassVar[list[Any]] = [
+        cron(
+            sync.sync_chesscom,
+            name=sync.CRON_NAME,
+            minute=set(range(0, 60, settings.chesscom_sync_interval_min)),
+            # После простоя воркера новые партии подтягиваются сразу, а не по расписанию.
+            run_at_startup=True,
+            timeout=settings.import_job_timeout_s,
         ),
     ]
     on_startup = startup

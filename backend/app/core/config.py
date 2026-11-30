@@ -124,6 +124,11 @@ class Settings(BaseSettings):
     # Пауза после 429 без Retry-After: Lichess просит ждать минуту.
     import_rate_limit_wait_s: float = Field(default=60.0, ge=0)
     import_job_timeout_s: int = Field(default=1800, ge=60)
+    # Автоимпорт с Chess.com (`app/workers/sync.py`): раз в столько минут воркер забирает
+    # новые партии пользователей с включённым автоимпортом и ставит на разбор не больше
+    # `chesscom_sync_max_analyses` за проход (после долгого перерыва — не всё сразу).
+    chesscom_sync_interval_min: int = Field(default=10, ge=1, le=60)
+    chesscom_sync_max_analyses: int = Field(default=10, ge=0)
 
     # Сессия 13 — дебюты. Lichess Opening Explorer (`app/explorer/`): база мастеров и база
     # Lichess, без токена. Lichess просит не больше одного запроса одновременно — между

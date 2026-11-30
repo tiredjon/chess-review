@@ -77,10 +77,18 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(255))
     lichess_username: Mapped[str | None] = mapped_column(String(64))
     chesscom_username: Mapped[str | None] = mapped_column(String(64))
+    # Автоимпорт с Chess.com (`app/workers/sync.py`): с этого момента новые партии
+    # импортируются и разбираются сами; None — выключен.
+    chesscom_auto_sync_since: Mapped[datetime | None]
+    chesscom_synced_at: Mapped[datetime | None]
     lang: Mapped[str] = mapped_column(String(8), default="ru", server_default="ru")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     games: Mapped[list["Game"]] = relationship(back_populates="user", passive_deletes=True)
+
+    @property
+    def chesscom_auto_sync(self) -> bool:
+        return self.chesscom_auto_sync_since is not None
 
 
 class RefreshToken(Base):

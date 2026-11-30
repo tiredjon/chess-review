@@ -45,6 +45,8 @@ class ErrorCode(StrEnum):
     SOURCE_BAD_RESPONSE = "source_bad_response"
     # Telegram-бот: у пользователя площадки нет партий в классические шахматы.
     SOURCE_NO_GAMES = "source_no_games"
+    # Автоимпорт с Chess.com без ника в профиле.
+    CHESSCOM_USERNAME_REQUIRED = "chesscom_username_required"
     # Движок: анализ из браузера и режим исследования (сессия 11)
     ENGINE_DATA_INVALID = "engine_data_invalid"
     DEPTH_TOO_LOW = "depth_too_low"

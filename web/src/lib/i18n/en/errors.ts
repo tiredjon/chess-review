@@ -68,6 +68,7 @@ export const errors: Dict["errors"] = {
     coach_task_not_found: () => "Task not found",
     lesson_not_found: () => "Lesson not found",
     source_no_games: (p) => `${p.username ?? "The player"} has no standard chess games`,
+    chesscom_username_required: () => "Set your Chess.com username to turn on auto-import",
     engine_data_invalid: () => "The in-browser engine sent invalid evaluations — try again",
     depth_too_low: (p) => `Analysis depth must be at least ${p.min}`,
     invalid_fen: () => "Invalid position",

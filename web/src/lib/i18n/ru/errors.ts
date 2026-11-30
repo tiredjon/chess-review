@@ -70,6 +70,7 @@ export const errors = {
     coach_task_not_found: () => "Задание не найдено",
     lesson_not_found: () => "Урок не найден",
     source_no_games: (p: ErrorParams) => `У ${p.username ?? "игрока"} нет партий в классические шахматы`,
+    chesscom_username_required: () => "Для автоимпорта укажите ник на Chess.com",
     engine_data_invalid: () => "Браузерный движок прислал некорректные оценки — попробуйте ещё раз",
     depth_too_low: (p: ErrorParams) => `Глубина анализа должна быть не меньше ${p.min}`,
     invalid_fen: () => "Некорректная позиция",
