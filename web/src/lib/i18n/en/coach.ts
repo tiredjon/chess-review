@@ -75,6 +75,7 @@ export const coach: Dict["coach"] = {
     puzzles: "Puzzles",
     rush: "Timed rush",
     endgames: "Endgames",
+    middlegames: "Middlegame",
     course: "Opening course",
     play: "Game",
     review: "Game review",

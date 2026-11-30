@@ -13,6 +13,7 @@ import { trainer } from "./trainer";
 import { play } from "./play";
 import { insights } from "./insights";
 import { endgames } from "./endgames";
+import { middlegames } from "./middlegames";
 import { coach } from "./coach";
 
-export const en: Dict = { common, errors, auth, home, review, puzzles, stats, openings, repertoire, courses, trainer, play, insights, endgames, coach };
+export const en: Dict = { common, errors, auth, home, review, puzzles, stats, openings, repertoire, courses, trainer, play, insights, endgames, middlegames, coach };

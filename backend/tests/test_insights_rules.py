@@ -112,6 +112,17 @@ def test_middlegame_not_compared_with_book_opening() -> None:
     assert phase_findings(phases) == []
 
 
+def test_middlegame_worse_than_endgame_trains_middlegames() -> None:
+    phases = [
+        PhaseAgg(Phase.OPENING, 300, 3),
+        PhaseAgg(Phase.MIDDLEGAME, 1000, 120),
+        PhaseAgg(Phase.ENDGAME, 600, 30),
+    ]
+    [finding] = phase_findings(phases)
+    assert finding.key == "middlegame"
+    assert finding.train == Train(kind="middlegames")
+
+
 def test_opening_worse_than_rest() -> None:
     phases = [
         PhaseAgg(Phase.OPENING, 400, 60),

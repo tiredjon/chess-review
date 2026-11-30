@@ -61,6 +61,7 @@ class ErrorCode(StrEnum):
     # Сессия 16: тренировка.
     TABLEBASE_UNAVAILABLE = "tablebase_unavailable"
     ENDGAME_NOT_FOUND = "endgame_not_found"
+    MIDDLEGAME_NOT_FOUND = "middlegame_not_found"
     # Сессия 17: тренер.
     COACH_GOAL_NOT_FOUND = "coach_goal_not_found"
     COACH_NO_RATING = "coach_no_rating"

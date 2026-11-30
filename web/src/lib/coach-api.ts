@@ -107,7 +107,7 @@ export type Diagnosis = {
 
 // --- План и задания (17.2) ---
 
-export type TaskKind = "puzzles" | "rush" | "endgames" | "course" | "play" | "review" | "lesson";
+export type TaskKind = "puzzles" | "rush" | "endgames" | "middlegames" | "course" | "play" | "review" | "lesson";
 export type TaskUnit = "puzzles" | "runs" | "attempts" | "games" | "lessons";
 
 export type CoachTask = {

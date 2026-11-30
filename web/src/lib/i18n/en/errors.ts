@@ -63,6 +63,7 @@ export const errors: Dict["errors"] = {
     explorer_unavailable: () => "The Lichess games database isn't responding — try again later",
     tablebase_unavailable: () => "The Lichess endgame tablebase isn't responding — try again later",
     endgame_not_found: () => "Endgame position not found",
+    middlegame_not_found: () => "Middlegame position not found",
     coach_goal_not_found: () => "No coach goal set",
     coach_no_rating: () => "No games in this time control — import your games first",
     coach_task_not_found: () => "Task not found",

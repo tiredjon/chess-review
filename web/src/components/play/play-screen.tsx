@@ -139,7 +139,8 @@ export function PlayScreen() {
         </div>
 
         <div className="flex flex-col gap-3 p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-          <EndgamesLink />
+          <TrainerLink href="/play/middlegames" piece="wN" title={t.middlegames.playLink.title} text={t.middlegames.playLink.text} />
+          <TrainerLink href="/play/endgames" piece="wR" title={t.endgames.playLink.title} text={t.endgames.playLink.text} />
           <TimePicker value={setup.time} onChange={(time) => updateSetup({ ...setup, time })} />
           <h2 className="text-sm font-bold text-soft">{t.play.setup.bot}</h2>
           <BotPicker value={setup.elo} onChange={(elo) => updateSetup({ ...setup, elo })} />
@@ -245,20 +246,19 @@ function ColorButton({
   );
 }
 
-/** Ссылка на тренажёр эндшпиля (сессия 16.3): доигрывание типовых позиций и своих ошибок. */
-function EndgamesLink() {
-  const { t } = useI18n();
+/** Ссылка на тренажёр (миттельшпиль, эндшпиль): позиции против бота и свои ошибки. */
+function TrainerLink({ href, piece, title, text }: { href: string; piece: PieceCode; title: string; text: string }) {
   return (
     <Link
-      href="/play/endgames"
+      href={href}
       className="group flex items-center gap-3 rounded-lg bg-raised/60 px-3 py-2.5 hover:bg-raised focus-visible:ring-2 focus-visible:ring-green focus-visible:outline-none"
     >
       <span className="relative h-9 w-9 shrink-0">
-        <PieceImage code="wR" />
+        <PieceImage code={piece} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-extrabold text-ink">{t.endgames.playLink.title}</span>
-        <span className="block text-xs text-muted">{t.endgames.playLink.text}</span>
+        <span className="block text-sm font-extrabold text-ink">{title}</span>
+        <span className="block text-xs text-muted">{text}</span>
       </span>
       <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-muted group-hover:text-ink" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
         <path d="m9 6 6 6-6 6" />

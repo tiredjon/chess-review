@@ -80,6 +80,7 @@ export const insights = {
     puzzles: (n: number) => `Решать пазлы · ${n}`,
     rush: (n: number) => `Пазлы на время · ${n}`,
     endgames: (n: number) => `Тренажёр эндшпиля · ${n}`,
+    middlegames: "Тренажёр миттельшпиля",
     course: "Учить дебют",
     play: "Сыграть с ботом",
     opening: "Открываем курс…",

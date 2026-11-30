@@ -29,6 +29,7 @@ from app.db.models import (
     EndgameAttempt,
     Game,
     GameSource,
+    MiddlegameAttempt,
     Move,
     Puzzle,
     PuzzleAttempt,
@@ -36,6 +37,7 @@ from app.db.models import (
     User,
 )
 from app.db.session import Database
+from app.middlegames.master import master_exercises
 from app.review.types import MoveClass, Phase
 from tests.conftest import api_client
 
@@ -505,6 +507,56 @@ async def test_other_trainings_and_streak(
     assert (await client.get("/api/v1/coach/today")).json()["streak_days"] == 0
 
 
+async def test_middlegame_tasks_count_attempts(
+    client: AsyncClient,
+    db: Database,
+    user: uuid.UUID,
+    weaknesses: list[GapOut],
+    clock: Clock,
+) -> None:
+    middle = weak("accuracy_middlegame", 90, kind="middlegames")
+    middle.kind = "metric"
+    middle.lesson = "middlegame_plans"
+    weaknesses[:] = [middle]
+    await seed_ratings(db, user)
+    await seed_puzzles(db, user)
+    clock.now = datetime(2026, 11, 23, 6, tzinfo=UTC)  # понедельник
+    await set_goal(client, days_per_week=7, minutes_per_day=60)
+    plan = (await client.get("/api/v1/coach/plan")).json()
+    all_tasks = [t for d in plan["days"] for t in d["tasks"]]
+    hrefs = {t["kind"]: t["href"] for t in all_tasks}
+    # Своих позиций нет (`available` меньше числа упражнений мастера) — «Ход мастера».
+    assert hrefs["middlegames"] == "/play/middlegames?tab=master"
+
+    await add(
+        db,
+        MiddlegameAttempt(
+            user_id=user,
+            source="master",
+            key="lasker-1",
+            success=False,
+            score=4,
+            max_score=16,
+            plies=15,
+            created_at=clock.now,
+        ),
+        # Своя позиция — другая вкладка, в задание «мастера» не идёт.
+        MiddlegameAttempt(
+            user_id=user,
+            source="game",
+            key="1",
+            goal="win",
+            success=True,
+            plies=19,
+            created_at=clock.now,
+        ),
+    )
+    today = (await client.get("/api/v1/coach/today")).json()
+    middles = [t for t in today["tasks"] if t["kind"] == "middlegames"]
+    assert middles
+    assert all(t["progress"] == 1 for t in middles)
+
+
 async def test_concurrent_first_requests_build_one_plan(
     client: AsyncClient, db: Database, user: uuid.UUID
 ) -> None:
@@ -660,11 +712,13 @@ async def test_lessons(client: AsyncClient, db: Database, user: uuid.UUID) -> No
     assert endgame["related"] == ["book_endgame_king", "book_rook_endings"]
     assert fork["positions"] == fork["related"] == []
 
-    # Статья по книге: позиции из партий книги, свои примеры и тренировка — по фазе.
+    # Статья по книге: позиции из партий книги, свои примеры; тренировка миттельшпиля —
+    # тренажёр миттельшпиля (упражнения «Ход мастера» есть всегда).
     assert keys["book_open_files"]["kind"] == "book"
     article = (await client.get("/api/v1/coach/lessons/book_open_files")).json()
     assert article["kind"] == "book"
-    assert article["train"]["query"]["phase"] == "middlegame"
+    assert article["train"]["kind"] == "middlegames"
+    assert article["train"]["available"] >= len(master_exercises())
     first = article["positions"][0]
     assert first["game"]["id"] == "book:lasker-9"
     assert first["game"]["source"] == "book"

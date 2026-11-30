@@ -150,7 +150,9 @@ class DiagnosisOut(BaseModel):
 
 # --- План и задания (17.2) --------------------------------------------------------------------
 
-TaskKind = Literal["puzzles", "rush", "endgames", "course", "play", "review", "lesson"]
+TaskKind = Literal[
+    "puzzles", "rush", "endgames", "middlegames", "course", "play", "review", "lesson"
+]
 TaskUnit = Literal["puzzles", "runs", "attempts", "games", "lessons"]
 
 

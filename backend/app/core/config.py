@@ -163,6 +163,8 @@ class Settings(BaseSettings):
     rate_limit_tablebase: RateSetting = Rate(1200, 3600)
     # Сколько позиций из своих партий отдаёт `GET /endgames/mine` (по умолчанию и максимум).
     endgames_mine_limit: int = Field(default=30, ge=1, le=200)
+    # Сколько позиций из своих партий отдаёт `GET /middlegames/mine` (по умолчанию и максимум).
+    middlegames_mine_limit: int = Field(default=30, ge=1, le=200)
 
     llm_provider: LLMProviderName = LLMProviderName.NONE
     llm_model: str | None = None

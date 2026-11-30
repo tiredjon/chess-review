@@ -16,6 +16,7 @@ from app.coach.planner import (
     study_weekdays,
     week_start_of,
 )
+from app.middlegames.master import master_exercises
 
 MONDAY = date(2026, 11, 23)
 
@@ -236,3 +237,27 @@ def test_short_day_with_long_game() -> None:
     assert sum(t.target for t in play) == 1
     assert sum(t.target for t in review) == 1
     assert review[0].day > play[0].day
+
+
+@pytest.mark.parametrize(("own", "tab"), [(3, "mine"), (0, "master")])
+def test_middlegame_weakness_uses_middlegame_trainer(own: int, tab: str) -> None:
+    # `available` — свои позиции + упражнения «Ход мастера»: своих нет — мастера.
+    available = own + len(master_exercises())
+    weak = [
+        gap(
+            "accuracy_middlegame",
+            70,
+            kind="metric",
+            train="middlegames",
+            available=available,
+            lesson="middlegame_plans",
+        )
+    ]
+    plan = build_week_plan(weak, goal(), AVAIL, MONDAY, MONDAY)
+    alloc = {a.kind: a for a in plan.allocation}
+    assert alloc["middlegames"].focus == ("accuracy_middlegame",)
+    tasks = [t for t in plan.tasks if t.kind == "middlegames"]
+    assert tasks
+    assert all(t.params == {"tab": tab} and t.unit == "attempts" for t in tasks)
+    # Норма — 5 минут на позицию.
+    assert all(t.minutes == pytest.approx(t.target * 5.0) for t in tasks)

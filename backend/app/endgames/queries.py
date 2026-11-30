@@ -1,19 +1,20 @@
 """SQL тренажёра эндшпиля: позиции из своих партий, прогресс по попыткам, запись попытки."""
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
 import chess
-from sqlalchemy import Integer, and_, case, cast, func, or_, select, true
+from sqlalchemy import Integer, RowMapping, and_, case, cast, func, or_, select, true
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Analysis, AnalysisStatus, Color, EndgameAttempt, Game, Move
 from app.endgames.catalog import Goal
 from app.endgames.rules import DRAW_GOAL_MIN, SOURCE_CLASSES, goal_for
-from app.review.types import Phase
+from app.review.types import MoveClass, Phase
 
 Source = Literal["catalog", "game"]
 
@@ -59,12 +60,19 @@ async def progress(
     return {key: Progress(int(n), int(ok)) for key, n, ok in rows}
 
 
-async def game_positions(
-    session: AsyncSession, user_id: uuid.UUID, *, limit: int
-) -> list[GamePosition]:
-    """Свой ход в эндшпиле класса mistake / blunder (или miss) с win% до хода ≥ 35 — из
-    последнего готового анализа партии; одна позиция на партию — ход с наибольшей потерей
-    win% (при равенстве — более ранний); свежие партии первыми."""
+async def own_errors(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    phase: Phase,
+    classes: tuple[MoveClass, ...],
+    min_win_before: float,
+    limit: int,
+) -> Sequence[RowMapping]:
+    """Свой ход фазы `phase` класса из `classes` (или miss) с win% до хода ≥ `min_win_before` —
+    из последнего готового анализа партии; одна позиция на партию — ход с наибольшей потерей
+    win% (при равенстве — более ранний); свежие партии первыми. Общий отбор тренажёров
+    эндшпиля и миттельшпиля."""
     latest = (
         select(Analysis.id)
         .where(Analysis.game_id == Game.id, Analysis.status == AnalysisStatus.DONE)
@@ -93,9 +101,9 @@ async def game_positions(
         .where(
             Game.user_id == user_id,
             Game.user_color.is_not(None),
-            Move.phase == Phase.ENDGAME,
-            or_(Move.move_class.in_(SOURCE_CLASSES), Move.is_miss),
-            Move.win_before >= DRAW_GOAL_MIN,
+            Move.phase == phase,
+            or_(Move.move_class.in_(classes), Move.is_miss),
+            Move.win_before >= min_win_before,
             own,
         )
         .ext(distinct_on(Game.id))
@@ -111,7 +119,22 @@ async def game_positions(
         )
         .limit(limit)
     )
-    rows = (await session.execute(stmt)).mappings().all()
+    return (await session.execute(stmt)).mappings().all()
+
+
+async def game_positions(
+    session: AsyncSession, user_id: uuid.UUID, *, limit: int
+) -> list[GamePosition]:
+    """Свой ход в эндшпиле класса mistake / blunder (или miss) с win% до хода ≥ 35 (см.
+    `own_errors`)."""
+    rows = await own_errors(
+        session,
+        user_id,
+        phase=Phase.ENDGAME,
+        classes=SOURCE_CLASSES,
+        min_win_before=DRAW_GOAL_MIN,
+        limit=limit,
+    )
     stats = await progress(session, user_id, "game", [str(row["move_id"]) for row in rows])
     result = []
     for row in rows:

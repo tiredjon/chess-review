@@ -98,6 +98,8 @@ async def _train(
         kind == "book" and _phase(key) == Phase.ENDGAME
     ):
         train = Train(kind="endgames")
+    elif kind in {"phase", "book"} and _phase(key) == Phase.MIDDLEGAME:
+        train = Train(kind="middlegames")
     elif kind in {"phase", "book"}:
         train = Train(kind="puzzles", phase=_phase(key))
     elif key == "opening_repertoire":

@@ -11,7 +11,9 @@
 **Автозачёт** — прогресс за день по таблицам активности при каждом запросе:
 - `puzzles` — `puzzle_attempts` (кроме забегов) с фильтром темы / фазы / дебюта задания;
 - `rush` — `puzzle_rush_runs` (с темой, если задана); `endgames` — `endgame_attempts`
-  (`tab=mine` — позиции своих партий, `catalog` — типовые); `course` — `trainer_attempts`
+  (`tab=mine` — позиции своих партий, `catalog` — типовые); `middlegames` —
+  `middlegame_attempts` (`tab=mine` — свои позиции, `master` — «Ход мастера»); `course` —
+  `trainer_attempts`
   по карточкам курса;
 - `play` — партии дня: партии цели (площадка и контроль, `played_at` в этот день по зоне
   цели) и партии с ботом (см. `bot_game`);
@@ -75,6 +77,7 @@ from app.db.models import (
     Game,
     GameSource,
     LibraryPuzzle,
+    MiddlegameAttempt,
     Move,
     Puzzle,
     PuzzleAttempt,
@@ -224,6 +227,18 @@ def _endgames_stmt(uid: uuid.UUID, p: dict[str, Any], start: datetime, end: date
     return stmt
 
 
+def _middlegames_stmt(uid: uuid.UUID, p: dict[str, Any], start: datetime, end: datetime) -> Any:
+    stmt = select(func.count(MiddlegameAttempt.id)).where(
+        MiddlegameAttempt.user_id == uid,
+        MiddlegameAttempt.created_at >= start,
+        MiddlegameAttempt.created_at < end,
+    )
+    tab = p.get("tab")
+    if tab in {"mine", "master"}:
+        stmt = stmt.where(MiddlegameAttempt.source == ("game" if tab == "mine" else "master"))
+    return stmt
+
+
 def _course_stmt(uid: uuid.UUID, p: dict[str, Any], start: datetime, end: datetime) -> Any:
     stmt = (
         select(func.count(TrainerAttempt.id))
@@ -252,6 +267,7 @@ _PROGRESS = {
     "puzzles": _puzzles_stmt,
     "rush": _rush_stmt,
     "endgames": _endgames_stmt,
+    "middlegames": _middlegames_stmt,
     "course": _course_stmt,
     "lesson": _lesson_stmt,
 }
@@ -292,11 +308,13 @@ def _query(base: dict[str, str], params: dict[str, Any], keys: tuple[str, ...]) 
 def task_href(kind: str, params: dict[str, Any]) -> str:
     """Ссылка задания (страницы сессии 16, курсы, игра, разбор, урок)."""
     tab = params.get("tab") if params.get("tab") in {"mine", "catalog"} else "mine"
+    middle_tab = params.get("tab") if params.get("tab") in {"mine", "master"} else "mine"
     game = params.get("game_id")
     hrefs = {
         "puzzles": f"/puzzles?{_query({'mode': 'practice'}, params, ('theme', 'phase', 'eco'))}",
         "rush": f"/puzzles?{_query({'mode': 'rush'}, params, ('theme',))}",
         "endgames": f"/play/endgames?tab={tab}",
+        "middlegames": f"/play/middlegames?tab={middle_tab}",
         "course": f"/openings/train?{urlencode({'course': str(params.get('course_id', ''))})}",
         "play": "/play",
         "review": f"/games/{game}" if game else "/games",

@@ -72,6 +72,7 @@ export const insights: Dict["insights"] = {
     puzzles: (n) => `Solve puzzles · ${n}`,
     rush: (n) => `Puzzle rush · ${n}`,
     endgames: (n) => `Endgame trainer · ${n}`,
+    middlegames: "Middlegame trainer",
     course: "Study this opening",
     play: "Play a bot",
     opening: "Opening the course…",

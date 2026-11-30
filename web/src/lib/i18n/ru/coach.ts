@@ -75,6 +75,7 @@ export const coach = {
     puzzles: "Пазлы",
     rush: "Забег на время",
     endgames: "Эндшпиль",
+    middlegames: "Миттельшпиль",
     course: "Курс дебюта",
     play: "Партия",
     review: "Разбор партии",
