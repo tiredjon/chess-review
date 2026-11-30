@@ -36,6 +36,13 @@ export const auth = {
     lichess: "Ник на Lichess",
     chesscom: "Ник на Chess.com",
     usernameInvalid: "Латиница, цифры, «_» и «-», от 2 до 50 символов",
+    autoSync: "Автоимпорт с Chess.com",
+    autoSyncToggle: "Импортировать и разбирать новые партии автоматически",
+    autoSyncHint: (minutes: number) =>
+      `Сыгранная партия появится в списке и встанет на разбор в течение ~${minutes} минут. Разбираются только партии после включения.`,
+    autoSyncNeedsUsername: "Сначала сохраните ник на Chess.com.",
+    autoSyncLast: (date: string) => `Последняя синхронизация: ${date}`,
+    autoSyncPending: "Первая синхронизация — в ближайшие минуты.",
     logout: "Выйти из аккаунта",
   },
 };

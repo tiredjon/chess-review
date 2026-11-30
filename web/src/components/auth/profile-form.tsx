@@ -10,8 +10,10 @@ import { useI18n } from "@/lib/i18n/use-i18n";
 import { useAuth, useUser } from "./auth-provider";
 
 const USERNAME = "[A-Za-z0-9_\\-]{2,50}";
+/** Интервал опроса Chess.com воркером (`chesscom_sync_interval_min`) плюс задержка архива. */
+const AUTO_SYNC_MINUTES = 15;
 
-/** Профиль: язык (сохраняется сразу), ники Lichess / Chess.com, выход. */
+/** Профиль: язык (сохраняется сразу), ники Lichess / Chess.com, автоимпорт, выход. */
 export function ProfileForm() {
   const user = useUser();
   const { updateProfile, logout } = useAuth();
@@ -23,6 +25,7 @@ export function ProfileForm() {
   const [error, setError] = useState<string | null>(null);
   const [langBusy, setLangBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
   const p = t.auth.profile;
 
   const failed = (err: unknown) => setError(err instanceof ApiError ? err.message : t.errors.generic);
@@ -37,6 +40,18 @@ export function ProfileForm() {
       failed(err);
     } finally {
       setLangBusy(false);
+    }
+  }
+
+  async function toggleSync(next: boolean) {
+    setSyncBusy(true);
+    setError(null);
+    try {
+      await updateProfile({ chesscom_auto_sync: next });
+    } catch (err) {
+      failed(err);
+    } finally {
+      setSyncBusy(false);
     }
   }
 
@@ -72,6 +87,8 @@ export function ProfileForm() {
   const since = new Intl.DateTimeFormat(lang, { day: "numeric", month: "long", year: "numeric" }).format(
     new Date(user.created_at),
   );
+  const formatTime = (iso: string) =>
+    new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
   const dirty = lichess.trim() !== (user.lichess_username ?? "") || chesscom.trim() !== (user.chesscom_username ?? "");
 
   return (
@@ -142,6 +159,29 @@ export function ProfileForm() {
             )}
           </div>
         </form>
+      </Panel>
+
+      <Panel title={p.autoSync}>
+        <div className="flex flex-col gap-2">
+          <label className="flex items-center gap-3 text-sm font-semibold text-soft">
+            <input
+              type="checkbox"
+              checked={user.chesscom_auto_sync}
+              disabled={syncBusy || (!user.chesscom_username && !user.chesscom_auto_sync)}
+              onChange={(event) => toggleSync(event.target.checked)}
+              className="h-5 w-5 shrink-0 accent-green"
+            />
+            {p.autoSyncToggle}
+          </label>
+          <p className="text-sm text-muted">
+            {user.chesscom_username ? p.autoSyncHint(AUTO_SYNC_MINUTES) : p.autoSyncNeedsUsername}
+          </p>
+          {user.chesscom_auto_sync && (
+            <p className="text-sm text-muted" role="status">
+              {user.chesscom_synced_at ? p.autoSyncLast(formatTime(user.chesscom_synced_at)) : p.autoSyncPending}
+            </p>
+          )}
+        </div>
       </Panel>
 
       <Button variant="raised" onClick={leave} disabled={leaving} className="self-start">

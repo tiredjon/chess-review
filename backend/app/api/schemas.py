@@ -61,6 +61,8 @@ class ProfileIn(BaseModel):
     lang: Lang | None = None
     lichess_username: Username | Literal[""] | None = None
     chesscom_username: Username | Literal[""] | None = None
+    # Автоимпорт с Chess.com: новые партии импортируются и разбираются сами.
+    chesscom_auto_sync: bool | None = None
 
 
 class UserOut(BaseModel):
@@ -71,6 +73,8 @@ class UserOut(BaseModel):
     lang: Lang
     lichess_username: str | None
     chesscom_username: str | None
+    chesscom_auto_sync: bool
+    chesscom_synced_at: datetime | None
     created_at: datetime
 
 
