@@ -5,7 +5,7 @@ refresh-токен — в httpOnly-cookie с путём `/api/v1/auth`: JavaScri
 и в остальные запросы API он не уходит.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 import structlog
@@ -172,7 +172,7 @@ async def me(user: CurrentUser) -> UserOut:
 
 @router.patch("/me")
 async def update_me(
-    body: ProfileIn, session: SessionDep, user: CurrentUser, arq: ArqDep
+    body: ProfileIn, session: SessionDep, user: CurrentUser, arq: ArqDep, settings: SettingsDep
 ) -> UserOut:
     """Язык (интерфейс, объяснения, итог партии), ники Lichess / Chess.com (по ним
     определяется цвет пользователя во вставленных PGN) и автоимпорт с Chess.com.
@@ -196,7 +196,8 @@ async def update_me(
                 "Для автоимпорта укажите ник на Chess.com",
             )
         elif user.chesscom_auto_sync_since is None:
-            user.chesscom_auto_sync_since = datetime.now(UTC)
+            lookback = timedelta(hours=settings.chesscom_sync_lookback_h)
+            user.chesscom_auto_sync_since = datetime.now(UTC) - lookback
             enabled = True
     if not user.chesscom_username:
         user.chesscom_auto_sync_since = None

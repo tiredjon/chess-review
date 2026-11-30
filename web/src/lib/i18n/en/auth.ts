@@ -40,7 +40,7 @@ export const auth: Dict["auth"] = {
     autoSync: "Chess.com auto-import",
     autoSyncToggle: "Import and review new games automatically",
     autoSyncHint: (minutes) =>
-      `A finished game shows up in your list and is queued for review within ~${minutes} minutes. Only games played after you turn this on are reviewed.`,
+      `A finished game shows up in your list and is queued for review within ~${minutes} minutes. Games from the day before you turn this on and all new ones are reviewed.`,
     autoSyncNeedsUsername: "Save your Chess.com username first.",
     autoSyncLast: (date) => `Last sync: ${date}`,
     autoSyncPending: "The first sync runs within a few minutes.",
