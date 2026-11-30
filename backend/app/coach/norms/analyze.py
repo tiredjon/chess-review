@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 
 import structlog
 from sqlalchemy import delete, select, text, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.coach.norms import PRIORITY_BANDS
@@ -24,6 +25,10 @@ from app.review.pipeline import analyse_game
 from app.workers.analysis import save_review
 
 log = structlog.get_logger(__name__)
+
+# Партия целиком — не дольше (движок или соединение зависли); после обрыва БД — пауза.
+GAME_TIMEOUT_S = 3600.0
+RETRY_WAIT_S = 30.0
 
 # Порядок: только собираемые группы (`PRIORITY_BANDS`), сначала весь рапид, затем блиц; внутри —
 # «волнами»: k-я партия каждого игрока по кругу групп, чтобы на группу быстрее набиралось
@@ -111,7 +116,14 @@ async def _run_batch(
 
     async def run(game_id: uuid.UUID) -> bool:
         async with sem:
-            return await analyze_one(db, engine, settings, game_id)
+            try:
+                return await asyncio.wait_for(
+                    analyze_one(db, engine, settings, game_id), GAME_TIMEOUT_S
+                )
+            except TimeoutError:
+                # Движок или БД зависли: партия останется `running` и будет пересчитана.
+                log.warning("norms.analyze.timeout", game_id=str(game_id))
+                return False
 
     return list(await asyncio.gather(*(run(g) for g in games)))
 
@@ -131,15 +143,21 @@ async def analyze(
     maker: async_sessionmaker[AsyncSession] = db.sessionmaker
     failed: set[uuid.UUID] = set()
     while max_games is None or done < max_games:
-        async with maker() as session:
-            batch = [g for g in await pending_games(session, 50) if g not in failed]
-        if not batch:
-            if not follow:
-                break
-            await asyncio.sleep(idle_wait_s)
+        try:
+            async with maker() as session:
+                batch = [g for g in await pending_games(session, 50) if g not in failed]
+            if not batch:
+                if not follow:
+                    break
+                await asyncio.sleep(idle_wait_s)
+                continue
+            queue = batch[: parallel_games * 4]
+            results = await _run_batch(db, engine, settings, queue, parallel_games)
+        except (SQLAlchemyError, OSError) as exc:
+            # Обрыв БД (перезапуск Postgres): новая сессия переподключится (`pool_pre_ping`).
+            log.warning("norms.analyze.retry", error=f"{type(exc).__name__}: {exc}"[:300])
+            await asyncio.sleep(RETRY_WAIT_S)
             continue
-        queue = batch[: parallel_games * 4]
-        results = await _run_batch(db, engine, settings, queue, parallel_games)
         for game_id, ok in zip(queue, results, strict=True):
             if ok:
                 done += 1

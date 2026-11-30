@@ -17,8 +17,9 @@ from sqlalchemy import select
 
 from app.api.schemas_coach import DiagnosisOut, GapOut
 from app.api.schemas_insights import TrainOut, TrainQueryOut
-from app.coach import diagnosis, tasks
+from app.coach import diagnosis, report, tasks
 from app.coach.goal import goal_out
+from app.coach.norms_data import Trajectories
 from app.core.config import Settings
 from app.db.models import (
     Analysis,
@@ -586,6 +587,14 @@ async def test_report_for_last_week(
     assert accuracy["before"] < accuracy["after"]
 
 
+@pytest.fixture
+def no_trajectories(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Траектории эталона пусты, как до первой сборки: прогноз только по своим партиям."""
+    empty = Trajectories(version="placeholder", rows={})
+    monkeypatch.setattr(report, "load_trajectories", lambda: empty)
+
+
+@pytest.mark.usefixtures("no_trajectories")
 async def test_forecast_placeholder_is_honest(
     client: AsyncClient, db: Database, user: uuid.UUID
 ) -> None:
@@ -603,6 +612,7 @@ async def test_forecast_placeholder_is_honest(
     assert [p["rating"] for p in fc["history"]] == [1650, 1710]
 
 
+@pytest.mark.usefixtures("no_trajectories")
 async def test_forecast_by_own_trend(client: AsyncClient, db: Database, user: uuid.UUID) -> None:
     # 12 недель по 4 партии, +10 в неделю.
     games = [
