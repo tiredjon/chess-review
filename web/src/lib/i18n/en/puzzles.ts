@@ -2,10 +2,17 @@ import type { Dict } from "..";
 import { enPlural } from "../plural";
 
 export const puzzles: Dict["puzzles"] = {
-  title: "Puzzles from your mistakes",
+  title: "Puzzles",
   section: "Puzzle",
   heading: "Puzzles",
   headingSuffix: " from your mistakes",
+  library: {
+    task: (total) => `Find the best move${total > 1 ? ` — the solution is ${total} moves` : ""}.`,
+    link: (rating) => `Lichess puzzle · rating ${rating}`,
+    rating: (rating) => `Your puzzle rating: ${rating}`,
+    progress: (n) => `Puzzle ${n}`,
+    failedNote: "The puzzle will come back for review.",
+  },
   counts: (due, fresh, total) => `${due} due for review · ${fresh} new · ${total} total`,
   soundOn: "Unmute (M)",
   soundOff: "Mute (M)",
@@ -64,7 +71,10 @@ export const puzzles: Dict["puzzles"] = {
     reset: "Reset filters",
     active: "Filters",
     loadError: "Couldn't load the themes",
-    themeTitle: (total, due, solved) => `${total} total, ${due} due, ${solved} solved`,
+    themeTitle: (total, due, solved) => `${total} of yours, ${due} due, ${solved} solved`,
+    origin: "Source",
+    origins: { mine: "My mistakes", lichess: "Lichess" },
+    rating: (rating) => `rating ${rating}`,
   },
   practice: {
     progress: (n, total) => `Puzzle ${n} of ${total}`,
@@ -81,7 +91,7 @@ export const puzzles: Dict["puzzles"] = {
       "5min": { title: "5 minutes", text: "The same for five minutes." },
       survival: { title: "Survival", text: "No clock — until you make three mistakes." },
     },
-    mistakesNote: "Three mistakes end the run. Puzzles go from short to long.",
+    mistakesNote: "Three mistakes end the run. Lichess puzzles get harder with each one you solve; yours go from short to long.",
     best: (n) => `Best: ${n}`,
     noBest: "No record yet",
     start: "Start",

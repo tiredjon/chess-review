@@ -50,6 +50,7 @@ from app.insights.rules import (
     Train,
     find_weaknesses,
 )
+from app.puzzles.library import LibraryFilters, library_count
 from app.review.game_rating import TimeClass
 from app.review.types import MoveClass, Phase
 from app.stats.queries import analyzed_moves, clock_sql, user_games
@@ -367,7 +368,11 @@ async def _available(session: AsyncSession, user_id: uuid.UUID, train: Train) ->
                     .join(Game, Game.id == Analysis.game_id)
                     .where(Game.opening_eco == train.eco)
                 )
-        return int((await session.execute(stmt)).scalar_one())
+        own = int((await session.execute(stmt)).scalar_one())
+        if train.eco is not None:
+            return own
+        lib = LibraryFilters(theme=train.theme, phase=train.phase)
+        return own + await library_count(session, lib)
     if train.kind == "endgames":
         return await _endgame_positions(session, user_id)
     if train.kind == "course":

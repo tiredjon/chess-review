@@ -28,6 +28,7 @@ from app.auth.tokens import create_token
 from app.core.config import Settings
 from app.db.session import Database
 from app.main import create_app
+from app.puzzles.library import clear_counts_cache
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
@@ -137,8 +138,11 @@ async def client(settings: Settings, migrated_db: str) -> AsyncIterator[AsyncCli
 async def db(migrated_db: str) -> AsyncIterator[Database]:
     """Тестовая БД без партий, пазлов и кэша оценок (пользователи из миграции остаются)."""
     database = Database(migrated_db)
+    clear_counts_cache()
     async with database.engine.begin() as conn:
         await conn.execute(text("DELETE FROM puzzles"))
+        await conn.execute(text("DELETE FROM library_puzzles"))
+        await conn.execute(text("UPDATE users SET puzzle_rating = NULL, puzzle_rated = 0"))
         await conn.execute(text("DELETE FROM games"))
         await conn.execute(text("DELETE FROM position_evals"))
     yield database

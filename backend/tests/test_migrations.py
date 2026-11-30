@@ -41,6 +41,8 @@ EXPECTED_TABLES = {
     "coach_plans",
     "coach_tasks",
     "coach_lesson_reads",
+    # Библиотека пазлов Lichess.
+    "library_puzzles",
 }
 
 

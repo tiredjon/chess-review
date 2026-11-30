@@ -17,3 +17,4 @@ web/public/chesscom/
 
 # Бэкапы БД (`make backup`)
 backups/
+backend/data/

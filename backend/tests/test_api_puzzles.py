@@ -268,7 +268,15 @@ async def test_next_returns_new_puzzle_with_source(
         "played_at": None,
     }
     assert "solution_uci" not in puzzle
-    assert data["counts"] == {"due": 0, "new": 2, "total": 2, "streak": 0, "next_review_at": None}
+    assert data["counts"] == {
+        "due": 0,
+        "new": 2,
+        "total": 2,
+        "streak": 0,
+        "next_review_at": None,
+        "library": 0,
+        "puzzle_rating": None,
+    }
 
     skipped = await next_puzzle(client, exclude=[str(puzzle_ids["fork"])])
     assert skipped["puzzle"]["id"] == str(puzzle_ids["mate"])
@@ -289,6 +297,8 @@ async def test_solve_step_by_step(client: AsyncClient, puzzle_ids: dict[str, uui
         "box": None,
         "next_review_at": None,
         "streak": None,
+        "puzzle_rating": None,
+        "rating_delta": None,
     }
     started = datetime.now(UTC)
     done = await attempt(client, fork, moves_uci=["d5c7", "e8d7", "c7a8"])
@@ -695,19 +705,20 @@ async def test_themes_counts(client: AsyncClient, db: Database, trio: dict[str, 
     assert response.json() == {
         # fork — у двух пазлов (один решён, другой пора повторить), по убыванию числа.
         "themes": [
-            {"theme": "fork", "total": 2, "due": 1, "solved": 1},
-            {"theme": "mate_in_n", "total": 1, "due": 0, "solved": 0},
-            {"theme": "pin", "total": 1, "due": 0, "solved": 1},
+            {"theme": "fork", "total": 2, "due": 1, "solved": 1, "library": 0},
+            {"theme": "mate_in_n", "total": 1, "due": 0, "solved": 0, "library": 0},
+            {"theme": "pin", "total": 1, "due": 0, "solved": 1, "library": 0},
         ],
         "phases": [
-            {"phase": "opening", "total": 1, "solved": 0},
-            {"phase": "middlegame", "total": 1, "solved": 0},
-            {"phase": "endgame", "total": 1, "solved": 1},
+            {"phase": "opening", "total": 1, "solved": 0, "library": 0},
+            {"phase": "middlegame", "total": 1, "solved": 0, "library": 0},
+            {"phase": "endgame", "total": 1, "solved": 1, "library": 0},
         ],
         "openings": [
             {"eco": "B90", "name": "Дебют B90", "total": 1},
             {"eco": "C50", "name": "Дебют C50", "total": 1},
         ],
+        "puzzle_rating": None,
     }
 
 
@@ -761,8 +772,14 @@ async def test_rush_run_records_best_per_variant(
         "theme": "mate_in_n",
         "phase": "opening",
         "eco": None,
+        "origin": None,
     }
-    assert listing["recent"][0]["filters"] == {"theme": None, "phase": None, "eco": None}
+    assert listing["recent"][0]["filters"] == {
+        "theme": None,
+        "phase": None,
+        "eco": None,
+        "origin": None,
+    }
     assert (listing["recent"][2]["mistakes"], listing["recent"][2]["duration_s"]) == (1, 170)
     # Другой вариант — свой рекорд.
     other = (await client.get("/api/v1/puzzles/rush", params={"variant": "5min"})).json()

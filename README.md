@@ -175,6 +175,18 @@ docker compose exec worker python scripts/generate_puzzles.py
 
 или локально `cd backend && PYTHONPATH=. uv run python scripts/generate_puzzles.py` (нужен Stockfish). Повторный запуск безопасен: состояние повторения уже существующих пазлов сохраняется.
 
+## Библиотека пазлов Lichess
+
+Кроме пазлов из своих ошибок, во вкладках «По темам» и «На время» есть задачи из открытой базы Lichess (CC0) — с подбором по рейтингу в пазлах. Импорт (нужна утилита `zstd`, файл ~310 МБ, в базу попадает ~200 тыс. задач — до 450 на каждую пару «тема × сотня рейтинга»):
+
+```bash
+mkdir -p backend/data/lichess
+curl -o backend/data/lichess/lichess_db_puzzle.csv.zst https://database.lichess.org/lichess_db_puzzle.csv.zst
+cd backend && PYTHONPATH=. uv run python -m app.puzzles.library_import data/lichess/lichess_db_puzzle.csv.zst
+```
+
+Повторный импорт обновляет рейтинги тех же задач и добавляет новые. `backend/data/` в git не идёт.
+
 ## Структура репозитория
 
 ```

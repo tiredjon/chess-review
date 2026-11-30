@@ -202,6 +202,7 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
   const finish = useCallback(
     (result: PuzzleAttempt) => {
       if (result.streak !== null) setCounts((prev) => (prev ? { ...prev, streak: result.streak! } : prev));
+      if (result.puzzle_rating !== null) setCounts((prev) => (prev ? { ...prev, puzzle_rating: result.puzzle_rating } : prev));
       setGame((prev) => (prev ? { ...prev, outcome: result } : prev));
     },
     [],
@@ -433,12 +434,16 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
             <div className="min-w-0 flex-1">
               <h2 className="text-lg font-extrabold">
                 {t.puzzles.heading}
-                <span className="max-sm:hidden">{t.puzzles.headingSuffix}</span>
+                {!puzzle.lichess_id && <span className="max-sm:hidden">{t.puzzles.headingSuffix}</span>}
               </h2>
               {counts && (
                 <p className="text-xs font-semibold text-muted">
                   {mode === "practice"
-                    ? t.puzzles.practice.progress(shown, counts.total)
+                    ? counts.library > 0 && filters.origin !== "mine"
+                      ? [t.puzzles.library.progress(shown), counts.puzzle_rating !== null && t.puzzles.filters.rating(counts.puzzle_rating)]
+                          .filter(Boolean)
+                          .join(" · ")
+                      : t.puzzles.practice.progress(shown, counts.total)
                     : t.puzzles.counts(counts.due, counts.new, counts.total)}
                 </p>
               )}
@@ -490,6 +495,27 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
           )}
 
           {puzzle.source && !isRush && <SourceLink source={puzzle.source} color={puzzle.color} lang={lang} />}
+          {puzzle.lichess_id && puzzle.rating !== null && !isRush && (
+            <div className="flex flex-col gap-1 text-sm">
+              {finished && game.outcome?.rating_delta != null && game.outcome.puzzle_rating !== null && (
+                <p className="font-semibold text-soft">
+                  {t.puzzles.library.rating(game.outcome.puzzle_rating)}{" "}
+                  <span className={game.outcome.rating_delta >= 0 ? "font-bold text-green" : "font-bold text-danger"}>
+                    ({game.outcome.rating_delta >= 0 ? "+" : "−"}
+                    {Math.abs(game.outcome.rating_delta)})
+                  </span>
+                </p>
+              )}
+              <a
+                href={`https://lichess.org/training/${puzzle.lichess_id}`}
+                target="_blank"
+                rel="noreferrer"
+                className="self-start font-semibold text-muted hover:text-ink hover:underline"
+              >
+                {t.puzzles.library.link(puzzle.rating)} ↗
+              </a>
+            </div>
+          )}
 
           {/* На телефоне действия липнут к низу экрана, как навигация в разборе. */}
           <div className="sticky bottom-0 -mx-4 -mb-4 mt-auto flex flex-col gap-2 rounded-b-xl border-t border-line bg-panel p-4 lg:static lg:mx-0 lg:mb-0 lg:border-0 lg:p-0 lg:pt-2">
@@ -587,7 +613,13 @@ function StatusText({ game, lang, mode }: { game: Game; lang: Lang; mode: Puzzle
             {text.correctMove} <span className="font-bold">{san}</span> {text.correctMoveAfter}{" "}
           </>
         ) : null}
-        {mode === "srs" ? text.returns(whenText(outcome.next_review_at, lang)) : mode === "practice" ? t.practice.note : null}
+        {mode === "srs"
+          ? text.returns(whenText(outcome.next_review_at, lang))
+          : mode === "practice"
+            ? puzzle.lichess_id
+              ? t.library.failedNote
+              : t.practice.note
+            : null}
       </>
     );
   }
@@ -597,7 +629,7 @@ function StatusText({ game, lang, mode }: { game: Game; lang: Lang; mode: Puzzle
   if (done > 0) return <>{text.keepGoing(done + 1, total)}</>;
   return (
     <>
-      {text.task(total)}
+      {puzzle.lichess_id ? t.library.task(total) : text.task(total)}
       {mode === "srs" && (puzzle.box > 0 || puzzle.attempts > 0) ? text.repeat : ""}
     </>
   );
@@ -659,7 +691,7 @@ function NoPuzzles({
 }) {
   const { t, lang } = useI18n();
   const box = "flex flex-col items-center gap-2 rounded-xl bg-panel px-6 py-12 text-center";
-  if (counts.total === 0 && filtered) {
+  if (counts.total === 0 && counts.library === 0 && filtered) {
     return (
       <div className={box}>
         <p className="text-lg font-bold">{t.puzzles.practice.noMatchTitle}</p>
@@ -667,7 +699,7 @@ function NoPuzzles({
       </div>
     );
   }
-  if (counts.total === 0) {
+  if (counts.total === 0 && counts.library === 0) {
     return (
       <div className={box}>
         <p className="text-lg font-bold">{t.puzzles.empty.title}</p>

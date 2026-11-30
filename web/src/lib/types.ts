@@ -324,6 +324,9 @@ export type Puzzle = {
     opponent: string;
     played_at: string | null;
   } | null;
+  /** Пазл библиотеки Lichess: id (lichess.org/training/{id}) и рейтинг. */
+  lichess_id: string | null;
+  rating: number | null;
 };
 
 export type PuzzleCounts = {
@@ -332,6 +335,10 @@ export type PuzzleCounts = {
   total: number;
   streak: number;
   next_review_at: string | null;
+  /** Пазлов библиотеки Lichess под фильтрами. */
+  library: number;
+  /** Рейтинг в пазлах библиотеки; null — ещё не решал. */
+  puzzle_rating: number | null;
 };
 
 export type PuzzleNext = { puzzle: Puzzle | null; counts: PuzzleCounts };
@@ -339,13 +346,18 @@ export type PuzzleNext = { puzzle: Puzzle | null; counts: PuzzleCounts };
 /** `srs` — повторение, `practice` — по темам, `rush` — на время. */
 export type PuzzleMode = "srs" | "practice" | "rush";
 
-/** Фильтры тренировки (в URL `/puzzles?theme=&phase=&eco=`): тема — тип мотива, фаза — хода-источника, eco — дебют партии. */
-export type PuzzleFilters = { theme: string | null; phase: Phase | null; eco: string | null };
+/** Откуда пазлы: `mine` — из своих партий, `lichess` — библиотека Lichess; null — оба. */
+export type PuzzleOrigin = "mine" | "lichess";
+
+/** Фильтры тренировки (в URL `/puzzles?theme=&phase=&eco=&origin=`): тема — тип мотива, фаза — хода-источника, eco — дебют партии. */
+export type PuzzleFilters = { theme: string | null; phase: Phase | null; eco: string | null; origin: PuzzleOrigin | null };
 
 export type PuzzleThemes = {
-  themes: { theme: string; total: number; due: number; solved: number }[];
-  phases: { phase: Phase; total: number; solved: number }[];
+  /** `total` — своих пазлов, `library` — в библиотеке Lichess. */
+  themes: { theme: string; total: number; due: number; solved: number; library: number }[];
+  phases: { phase: Phase; total: number; solved: number; library: number }[];
   openings: { eco: string; name: string | null; total: number }[];
+  puzzle_rating: number | null;
 };
 
 export type RushVariant = "3min" | "5min" | "survival";
@@ -355,7 +367,7 @@ export type RushRunBody = {
   score: number;
   mistakes: number;
   duration_s: number;
-  filters: Partial<{ theme: string; phase: Phase; eco: string }>;
+  filters: Partial<{ theme: string; phase: Phase; eco: string; origin: PuzzleOrigin }>;
 };
 
 export type RushRunResult = { id: number; best: number; is_best: boolean };
@@ -381,6 +393,9 @@ export type PuzzleAttempt = {
   box: number | null;
   next_review_at: string | null;
   streak: number | null;
+  /** Пазл библиотеки, первая попытка вне забега: рейтинг после неё и изменение. */
+  puzzle_rating: number | null;
+  rating_delta: number | null;
 };
 
 export type Lang = "ru" | "en";
