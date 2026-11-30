@@ -186,7 +186,10 @@ def test_train_mapping_like_insights() -> None:
     assert endgame.kind == "endgames"
     middle = train_for("accuracy_middlegame")
     assert middle is not None
-    assert middle.phase == Phase.MIDDLEGAME
+    assert middle.kind == "middlegames"
+    opening = train_for("accuracy_opening")
+    assert opening is not None
+    assert (opening.kind, opening.phase) == ("puzzles", Phase.OPENING)
     conv = train_for("conversion")
     assert conv is not None
     assert conv.kind == "endgames"

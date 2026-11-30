@@ -528,6 +528,27 @@ class EndgameAttempt(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class MiddlegameAttempt(Base):
+    """Попытка в тренажёре миттельшпиля. `source` — `master` («Ход мастера», `key` — ключ партии
+    книги, `score` / `max_score` — очки за угаданные ходы) или `game` (доигрывание своей
+    ошибки, `key` — id хода, `goal` — `win` или `hold`)."""
+
+    __tablename__ = "middlegame_attempts"
+    __table_args__ = (Index("ix_middlegame_attempts_user_id_key", "user_id", "source", "key"),)
+
+    id: Mapped[int] = mapped_column(sa.BigInteger, sa.Identity(), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    source: Mapped[str] = mapped_column(String(16))
+    key: Mapped[str] = mapped_column(String(64))
+    goal: Mapped[str | None] = mapped_column(String(8))
+    success: Mapped[bool]
+    score: Mapped[int | None]
+    max_score: Mapped[int | None]
+    # Полуходов сыграно с начальной позиции.
+    plies: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class TablebaseCacheEntry(Base):
     """Ответ таблиц Syzygy (Lichess tablebase) по позиции ≤ 7 фигур (16.3); `epd` — FEN без
     счётчиков ходов. Ответ таблиц не устаревает."""

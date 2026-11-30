@@ -215,6 +215,7 @@ const HREF: Record<TaskKind, string> = {
   puzzles: "/puzzles?mode=practice&theme=fork",
   rush: "/puzzles?mode=rush",
   endgames: "/play/endgames?tab=mine",
+  middlegames: "/play/middlegames?tab=mine",
   course: "/openings/courses",
   play: "/play",
   review: "/games",

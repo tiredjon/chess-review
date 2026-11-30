@@ -325,20 +325,26 @@ _PHASE_OF = {
 }
 
 
+# Метрики с отдельным тренажёром (остальные фазы — пазлы фазы).
+_TRAIN_OF = {
+    "accuracy_endgame": Train(kind="endgames"),
+    "accuracy_middlegame": Train(kind="middlegames"),
+    "conversion": Train(kind="endgames"),
+    "resilience": Train(kind="play"),
+}
+
+
 def train_for(key: str) -> Train | None:
-    """Как у выводов 16.1: мотив → пазлы по теме, фаза → пазлы фазы / эндшпиль, цейтнот →
-    пазлы (экран строит ссылку на забег `mode=rush` по ключу `time_trouble_share`, как для
-    `time:trouble` в 16.1), реализация → эндшпиль, защита → партия с ботом."""
+    """Как у выводов 16.1: мотив → пазлы по теме, фаза → пазлы фазы (миттельшпиль — тренажёр
+    миттельшпиля, эндшпиль — тренажёр эндшпиля), цейтнот → пазлы (экран строит ссылку на забег
+    `mode=rush` по ключу `time_trouble_share`, как для `time:trouble` в 16.1), реализация →
+    эндшпиль, защита → партия с ботом."""
     if key.startswith(MOTIF_PREFIX):
         return Train(kind="puzzles", theme=key.removeprefix(MOTIF_PREFIX))
-    if key == "accuracy_endgame":
-        return Train(kind="endgames")
+    if key in _TRAIN_OF:
+        return _TRAIN_OF[key]
     if key in _PHASE_OF:
         return Train(kind="puzzles", phase=_PHASE_OF[key])
-    if key == "conversion":
-        return Train(kind="endgames")
-    if key == "resilience":
-        return Train(kind="play")
     return Train(kind="puzzles")
 
 

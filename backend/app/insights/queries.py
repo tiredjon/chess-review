@@ -50,6 +50,8 @@ from app.insights.rules import (
     Train,
     find_weaknesses,
 )
+from app.middlegames.master import master_exercises
+from app.middlegames.rules import HOLD_GOAL_MIN
 from app.puzzles.library import LibraryFilters, library_count
 from app.review.game_rating import TimeClass
 from app.review.types import MoveClass, Phase
@@ -375,6 +377,8 @@ async def _available(session: AsyncSession, user_id: uuid.UUID, train: Train) ->
         return own + await library_count(session, lib)
     if train.kind == "endgames":
         return await _endgame_positions(session, user_id)
+    if train.kind == "middlegames":
+        return await _middlegame_positions(session, user_id) + len(master_exercises())
     if train.kind == "course":
         # Курс строится по линии из своих партий: есть партии в этом дебюте — есть линия.
         return 1
@@ -388,6 +392,17 @@ async def _endgame_positions(session: AsyncSession, user_id: uuid.UUID) -> int:
         Move.phase == Phase.ENDGAME,
         or_(_is_error(), Move.is_miss),
         Move.win_before >= ENDGAME_MIN_WIN_BEFORE,
+    )
+    return int((await session.execute(stmt)).scalar_one())
+
+
+async def _middlegame_positions(session: AsyncSession, user_id: uuid.UUID) -> int:
+    """Партии с позицией для тренажёра миттельшпиля (по одной на партию)."""
+    ug = user_games(user_id, None, None)
+    stmt = analyzed_moves(select(func.count(distinct(ug.c.id))).select_from(Move), ug).where(
+        Move.phase == Phase.MIDDLEGAME,
+        or_(_is_error(), Move.is_miss),
+        Move.win_before >= HOLD_GOAL_MIN,
     )
     return int((await session.execute(stmt)).scalar_one())
 

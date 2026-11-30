@@ -24,7 +24,7 @@ from app.review.types import Phase
 
 Kind = Literal["motif", "phase", "time", "opening", "conversion"]
 Severity = Literal["high", "medium", "low"]
-TrainKind = Literal["puzzles", "endgames", "course", "play"]
+TrainKind = Literal["puzzles", "endgames", "middlegames", "course", "play"]
 
 SEVERITY_ORDER: dict[Severity, int] = {"high": 0, "medium": 1, "low": 2}
 
@@ -272,6 +272,8 @@ def phase_findings(phases: Sequence[PhaseAgg], t: Thresholds = THRESHOLDS) -> li
         train = (
             Train(kind="endgames")
             if p.phase == Phase.ENDGAME
+            else Train(kind="middlegames")
+            if p.phase == Phase.MIDDLEGAME
             else Train(kind="puzzles", phase=p.phase)
         )
         found.append(

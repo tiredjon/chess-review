@@ -39,9 +39,10 @@ class TrainQueryOut(BaseModel):
 
 
 class TrainOut(BaseModel):
-    kind: Literal["puzzles", "endgames", "course", "play"]
+    kind: Literal["puzzles", "endgames", "middlegames", "course", "play"]
     query: TrainQueryOut
-    # Сколько тренировок найдёт ссылка (пазлов, позиций эндшпиля; у курса — 1).
+    # Сколько тренировок найдёт ссылка (пазлов, позиций эндшпиля; у миттельшпиля — свои позиции
+    # и упражнения «Ход мастера»; у курса — 1).
     available: int
 
 

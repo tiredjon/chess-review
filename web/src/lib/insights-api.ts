@@ -6,7 +6,7 @@ import type { Color, GameSource, Phase, TimeClass } from "./types";
 
 export type FindingKind = "motif" | "phase" | "time" | "opening" | "conversion";
 export type Severity = "high" | "medium" | "low";
-export type TrainKind = "puzzles" | "endgames" | "course" | "play";
+export type TrainKind = "puzzles" | "endgames" | "middlegames" | "course" | "play";
 
 /** Показатель пользователя (`value`) против его же базы (`baseline`), в процентах;
  *  `count` из `total` — на чём вывод держится. Смысл чисел — по виду вывода (см. словарь). */

@@ -39,6 +39,7 @@ export const common = {
     // Сессия 16: тренировка.
     weaknesses: "Слабые места",
     endgames: "Тренажёр эндшпиля",
+    middlegames: "Тренажёр миттельшпиля",
     // Сессия 17: тренер.
     coach: "Тренер",
     coachLesson: "Урок тренера",

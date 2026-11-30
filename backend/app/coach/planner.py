@@ -19,12 +19,14 @@
      времени не получает — её доля уходит в тактику (нет пазлов — в партии);
    - нет слабых сторон (диагностика `insufficient`) — остаток делится между тактикой и
      партиями поровну.
-   Вид слабой стороны: мотив / фаза → пазлы с фильтром (`theme` / `phase`), эндшпиль и
+   Вид слабой стороны: мотив / фаза → пазлы с фильтром (`theme` / `phase`), миттельшпиль →
+   тренажёр миттельшпиля (свои позиции, без них — «Ход мастера»), эндшпиль и
    реализация → эндшпиль своих партий, цейтнот и поспешность → забег на время, дебют → курс.
 4. **Уроки** — один на слабую сторону из `focus` (если у неё есть урок), непрочитанные первыми,
    по одному в учебный день начиная с первого; время урока берётся из бюджета дня.
-5. **Нормы** — из минут: пазл 1,5 мин, забег 5, позиция эндшпиля 4, позиция курса 1, партия —
-   по контролю цели, разбор 10, урок 8. Мелкие виды (пазлы, забег, эндшпиль, курс) делят
+5. **Нормы** — из минут: пазл 1,5 мин, забег 5, позиция эндшпиля 4, миттельшпиля 5, позиция
+   курса 1, партия — по контролю цели, разбор 10, урок 8. Мелкие виды (пазлы, забег, эндшпиль,
+   миттельшпиль, курс) делят
    остаток дня пропорционально недоплаченным минутам недели — так недельные доли сходятся
    к распределению, а дни остаются в бюджете.
 """
@@ -37,9 +39,10 @@ from typing import Literal, Protocol
 
 from app.api.schemas_coach import GapOut, TaskKind, TaskUnit
 from app.endgames.catalog import CATALOG
+from app.middlegames.master import master_exercises
 
 TimeClassName = Literal["bullet", "blitz", "rapid", "daily"]
-SMALL_KINDS: tuple[TaskKind, ...] = ("puzzles", "rush", "endgames", "course")
+SMALL_KINDS: tuple[TaskKind, ...] = ("puzzles", "rush", "endgames", "middlegames", "course")
 # Сколько раз за неделю план повторяет один пазл / позицию каталога эндшпиля.
 REPEATS_PER_WEEK = 2
 CATALOG_POSITIONS = len(CATALOG)
@@ -50,6 +53,7 @@ KIND_ORDER: tuple[TaskKind, ...] = (
     "puzzles",
     "rush",
     "endgames",
+    "middlegames",
     "course",
 )
 TIME_METRICS = frozenset({"time_trouble_share", "hasty_per_100"})
@@ -71,6 +75,7 @@ class PlannerRules:
             "puzzles": 1.5,
             "rush": 5.0,
             "endgames": 4.0,
+            "middlegames": 5.0,
             "course": 1.0,
             "review": 10.0,
             "lesson": 8.0,
@@ -88,6 +93,7 @@ UNITS: dict[TaskKind, TaskUnit] = {
     "puzzles": "puzzles",
     "rush": "runs",
     "endgames": "attempts",
+    "middlegames": "attempts",
     "course": "attempts",
     "play": "games",
     "review": "games",
@@ -196,6 +202,10 @@ def _weakness_stream(
         stream = ("puzzles", params) if avail.puzzles > 0 else None
     elif train.kind == "endgames":
         stream = ("endgames", {"tab": "mine"})
+    elif train.kind == "middlegames":
+        # `available` — свои позиции плюс упражнения «Ход мастера»: своих нет — мастера.
+        own = train.available - len(master_exercises())
+        stream = ("middlegames", {"tab": "mine" if own > 0 else "master"})
     elif train.kind == "course":
         course = avail.courses_by_eco.get(train.query.eco or "")
         stream = ("course", {"course_id": course}) if course else None

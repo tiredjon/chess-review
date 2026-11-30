@@ -14,7 +14,7 @@ const GREEN =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-green px-5 text-[15px] font-bold text-white shadow-[0_4px_0_0_var(--green-edge)] hover:bg-green-hover active:translate-y-[2px] active:shadow-none max-sm:w-full sm:self-start";
 
 /** «Тренировать» по `train` вывода: пазлы по теме / фазе / дебюту, забег на время, тренажёр
- *  эндшпиля, курс по своей линии дебюта (как «Учить эту линию» в репертуаре). */
+ *  миттельшпиля и эндшпиля, курс по своей линии дебюта (как «Учить эту линию» в репертуаре). */
 export function TrainButton({ finding }: { finding: Finding }) {
   const { t } = useI18n();
   const train = finding.train;
@@ -25,13 +25,15 @@ export function TrainButton({ finding }: { finding: Finding }) {
 
   const href = trainHref(finding);
   if (href === null) return null;
-  if (train.kind !== "play" && train.available === 0) {
+  if (train.kind !== "play" && train.kind !== "middlegames" && train.available === 0) {
     return <p className="text-sm font-semibold text-muted sm:self-start">{train.kind === "endgames" ? copy.noEndgames : copy.noPuzzles}</p>;
   }
   const label =
     train.kind === "endgames"
       ? copy.endgames(train.available)
-      : train.kind === "play"
+      : train.kind === "middlegames"
+        ? copy.middlegames
+        : train.kind === "play"
         ? copy.play
         : href.includes("mode=rush")
           ? copy.rush(train.available)

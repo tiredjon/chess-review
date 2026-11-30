@@ -43,6 +43,8 @@ EXPECTED_TABLES = {
     "coach_lesson_reads",
     # Библиотека пазлов Lichess.
     "library_puzzles",
+    # Тренажёр миттельшпиля.
+    "middlegame_attempts",
 }
 
 

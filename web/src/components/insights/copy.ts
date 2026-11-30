@@ -93,6 +93,8 @@ export function trainHref(finding: Finding): string | null {
     }
     case "endgames":
       return "/play/endgames?tab=mine";
+    case "middlegames":
+      return "/play/middlegames?tab=mine";
     case "play":
       return "/play";
     case "course":

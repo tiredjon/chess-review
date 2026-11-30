@@ -65,6 +65,7 @@ export const errors = {
     explorer_unavailable: () => "База партий Lichess не отвечает — попробуйте позже",
     tablebase_unavailable: () => "Таблицы эндшпиля Lichess не отвечают — попробуйте позже",
     endgame_not_found: () => "Позиция эндшпиля не найдена",
+    middlegame_not_found: () => "Позиция миттельшпиля не найдена",
     coach_goal_not_found: () => "Цель тренера не задана",
     coach_no_rating: () => "Нет партий в этом контроле — импортируйте партии с площадки",
     coach_task_not_found: () => "Задание не найдено",
