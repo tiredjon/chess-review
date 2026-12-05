@@ -1,15 +1,15 @@
 {
- "version": "2026-11-30",
+ "version": "2026-12-05",
  "source": "chesscom",
- "built_at": "2026-11-30T11:02:25.251079+00:00",
+ "built_at": "2026-12-05T12:33:30.840924+00:00",
  "time_classes": {
   "rapid": {
    "rows": [
     {
      "from_center": 1500,
      "gain": 100,
-     "players": 112,
-     "reached_52w": 0.569,
+     "players": 113,
+     "reached_52w": 0.568,
      "reached_104w": 0.791,
      "reached_156w": 0.868,
      "weeks_p25": 17.0,
@@ -19,7 +19,7 @@
       {
        "games_per_week_lo": 0,
        "games_per_week_hi": 2,
-       "players": 11,
+       "players": 12,
        "reached_104w": 0.532,
        "weeks_p50": 30.4
       },
@@ -33,23 +33,23 @@
       {
        "games_per_week_lo": 5,
        "games_per_week_hi": 10,
-       "players": 10,
-       "reached_104w": 0.75,
-       "weeks_p50": 23.8
+       "players": 11,
+       "reached_104w": 0.782,
+       "weeks_p50": 30.1
       },
       {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 81,
-       "reached_104w": 0.847,
-       "weeks_p50": 30.1
+       "players": 80,
+       "reached_104w": 0.845,
+       "weeks_p50": 23.8
       }
      ]
     },
     {
      "from_center": 1500,
      "gain": 200,
-     "players": 112,
+     "players": 113,
      "reached_52w": 0.271,
      "reached_104w": 0.413,
      "reached_156w": 0.589,
@@ -60,7 +60,7 @@
       {
        "games_per_week_lo": 0,
        "games_per_week_hi": 2,
-       "players": 11,
+       "players": 12,
        "reached_104w": 0.411,
        "weeks_p50": 43.3
       },
@@ -74,15 +74,15 @@
       {
        "games_per_week_lo": 5,
        "games_per_week_hi": 10,
-       "players": 10,
-       "reached_104w": 0.451,
+       "players": 11,
+       "reached_104w": 0.403,
        "weeks_p50": 30.1
       },
       {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 81,
-       "reached_104w": 0.449,
+       "players": 80,
+       "reached_104w": 0.456,
        "weeks_p50": 43.3
       }
      ]
@@ -90,10 +90,10 @@
     {
      "from_center": 1500,
      "gain": 300,
-     "players": 112,
+     "players": 113,
      "reached_52w": 0.125,
      "reached_104w": 0.26,
-     "reached_156w": 0.361,
+     "reached_156w": 0.36,
      "weeks_p25": 30.1,
      "weeks_p50": 49.9,
      "weeks_p75": 92.2,
@@ -101,7 +101,7 @@
       {
        "games_per_week_lo": 0,
        "games_per_week_hi": 2,
-       "players": 11,
+       "players": 12,
        "reached_104w": 0.327,
        "weeks_p50": null
       },
@@ -115,15 +115,15 @@
       {
        "games_per_week_lo": 5,
        "games_per_week_hi": 10,
-       "players": 10,
-       "reached_104w": 0.4,
+       "players": 11,
+       "reached_104w": 0.351,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 81,
-       "reached_104w": 0.251,
+       "players": 80,
+       "reached_104w": 0.255,
        "weeks_p50": 49.9
       }
      ]
@@ -131,7 +131,7 @@
     {
      "from_center": 1500,
      "gain": 400,
-     "players": 112,
+     "players": 113,
      "reached_52w": 0.091,
      "reached_104w": 0.143,
      "reached_156w": 0.25,
@@ -142,7 +142,7 @@
       {
        "games_per_week_lo": 0,
        "games_per_week_hi": 2,
-       "players": 11,
+       "players": 12,
        "reached_104w": 0.192,
        "weeks_p50": null
       },
@@ -156,15 +156,15 @@
       {
        "games_per_week_lo": 5,
        "games_per_week_hi": 10,
-       "players": 10,
-       "reached_104w": 0.286,
+       "players": 11,
+       "reached_104w": 0.25,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 81,
-       "reached_104w": 0.136,
+       "players": 80,
+       "reached_104w": 0.138,
        "weeks_p50": 43.3
       }
      ]
@@ -172,7 +172,7 @@
     {
      "from_center": 1500,
      "gain": 500,
-     "players": 112,
+     "players": 113,
      "reached_52w": 0.039,
      "reached_104w": 0.112,
      "reached_156w": 0.175,
@@ -183,7 +183,7 @@
       {
        "games_per_week_lo": 0,
        "games_per_week_hi": 2,
-       "players": 11,
+       "players": 12,
        "reached_104w": 0.091,
        "weeks_p50": null
       },
@@ -197,15 +197,15 @@
       {
        "games_per_week_lo": 5,
        "games_per_week_hi": 10,
-       "players": 10,
-       "reached_104w": 0.286,
+       "players": 11,
+       "reached_104w": 0.25,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 81,
-       "reached_104w": 0.107,
+       "players": 80,
+       "reached_104w": 0.108,
        "weeks_p50": 56.4
       }
      ]
@@ -213,7 +213,7 @@
     {
      "from_center": 1500,
      "gain": 600,
-     "players": 112,
+     "players": 113,
      "reached_52w": 0.029,
      "reached_104w": 0.079,
      "reached_156w": 0.079,
@@ -224,7 +224,7 @@
       {
        "games_per_week_lo": 0,
        "games_per_week_hi": 2,
-       "players": 11,
+       "players": 12,
        "reached_104w": 0.091,
        "weeks_p50": null
       },
@@ -238,15 +238,15 @@
       {
        "games_per_week_lo": 5,
        "games_per_week_hi": 10,
-       "players": 10,
-       "reached_104w": 0.143,
+       "players": 11,
+       "reached_104w": 0.125,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 81,
-       "reached_104w": 0.08,
+       "players": 80,
+       "reached_104w": 0.082,
        "weeks_p50": 56.4
       }
      ]
@@ -255,9 +255,9 @@
      "from_center": 1600,
      "gain": 100,
      "players": 131,
-     "reached_52w": 0.505,
-     "reached_104w": 0.726,
-     "reached_156w": 0.834,
+     "reached_52w": 0.503,
+     "reached_104w": 0.725,
+     "reached_156w": 0.833,
      "weeks_p25": 7.5,
      "weeks_p50": 17.4,
      "weeks_p75": 56.3,
@@ -272,22 +272,22 @@
       {
        "games_per_week_lo": 2,
        "games_per_week_hi": 5,
-       "players": 10,
-       "reached_104w": 0.672,
+       "players": 12,
+       "reached_104w": 0.638,
        "weeks_p50": 56.4
       },
       {
        "games_per_week_lo": 5,
        "games_per_week_hi": 10,
-       "players": 14,
-       "reached_104w": 0.695,
-       "weeks_p50": 17.3
+       "players": 13,
+       "reached_104w": 0.749,
+       "weeks_p50": 17.2
       },
       {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 95,
-       "reached_104w": 0.788,
+       "players": 94,
+       "reached_104w": 0.785,
        "weeks_p50": 17.3
       }
      ]
@@ -296,9 +296,9 @@
      "from_center": 1600,
      "gain": 200,
      "players": 131,
-     "reached_52w": 0.278,
-     "reached_104w": 0.497,
-     "reached_156w": 0.678,
+     "reached_52w": 0.277,
+     "reached_104w": 0.496,
+     "reached_156w": 0.677,
      "weeks_p25": 17.4,
      "weeks_p50": 43.3,
      "weeks_p75": 82.4,
@@ -313,22 +313,22 @@
       {
        "games_per_week_lo": 2,
        "games_per_week_hi": 5,
-       "players": 10,
-       "reached_104w": 0.524,
+       "players": 12,
+       "reached_104w": 0.518,
        "weeks_p50": 56.4
       },
       {
        "games_per_week_lo": 5,
        "games_per_week_hi": 10,
-       "players": 14,
-       "reached_104w": 0.533,
+       "players": 13,
+       "reached_104w": 0.529,
        "weeks_p50": 69.4
       },
       {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 95,
-       "reached_104w": 0.55,
+       "players": 94,
+       "reached_104w": 0.552,
        "weeks_p50": 30.6
       }
      ]
@@ -337,9 +337,9 @@
      "from_center": 1600,
      "gain": 300,
      "players": 131,
-     "reached_52w": 0.132,
-     "reached_104w": 0.288,
-     "reached_156w": 0.442,
+     "reached_52w": 0.131,
+     "reached_104w": 0.287,
+     "reached_156w": 0.441,
      "weeks_p25": 30.4,
      "weeks_p50": 62.9,
      "weeks_p75": 95.6,
@@ -354,22 +354,22 @@
       {
        "games_per_week_lo": 2,
        "games_per_week_hi": 5,
-       "players": 10,
-       "reached_104w": 0.238,
+       "players": 12,
+       "reached_104w": 0.229,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 5,
        "games_per_week_hi": 10,
-       "players": 14,
-       "reached_104w": 0.46,
+       "players": 13,
+       "reached_104w": 0.455,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 95,
-       "reached_104w": 0.305,
+       "players": 94,
+       "reached_104w": 0.306,
        "weeks_p50": 62.9
       }
      ]
@@ -378,8 +378,8 @@
      "from_center": 1600,
      "gain": 400,
      "players": 131,
-     "reached_52w": 0.066,
-     "reached_104w": 0.164,
+     "reached_52w": 0.065,
+     "reached_104w": 0.163,
      "reached_156w": 0.257,
      "weeks_p25": 30.2,
      "weeks_p50": 69.4,
@@ -395,22 +395,22 @@
       {
        "games_per_week_lo": 2,
        "games_per_week_hi": 5,
-       "players": 10,
+       "players": 12,
        "reached_104w": 0.2,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 5,
        "games_per_week_hi": 10,
-       "players": 14,
+       "players": 13,
        "reached_104w": 0.1,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 95,
-       "reached_104w": 0.189,
+       "players": 94,
+       "reached_104w": 0.19,
        "weeks_p50": 69.3
       }
      ]
@@ -436,21 +436,21 @@
       {
        "games_per_week_lo": 2,
        "games_per_week_hi": 5,
-       "players": 10,
+       "players": 12,
        "reached_104w": 0.2,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 5,
        "games_per_week_hi": 10,
-       "players": 14,
+       "players": 13,
        "reached_104w": 0.0,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 95,
+       "players": 94,
        "reached_104w": 0.088,
        "weeks_p50": 69.5
       }
@@ -477,21 +477,21 @@
       {
        "games_per_week_lo": 2,
        "games_per_week_hi": 5,
-       "players": 10,
+       "players": 12,
        "reached_104w": 0.25,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 5,
        "games_per_week_hi": 10,
-       "players": 14,
+       "players": 13,
        "reached_104w": 0.0,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 95,
+       "players": 94,
        "reached_104w": 0.031,
        "weeks_p50": null
       }
@@ -502,7 +502,7 @@
      "gain": 100,
      "players": 125,
      "reached_52w": 0.444,
-     "reached_104w": 0.732,
+     "reached_104w": 0.731,
      "reached_156w": 1.0,
      "weeks_p25": 17.3,
      "weeks_p50": 30.6,
@@ -511,15 +511,15 @@
       {
        "games_per_week_lo": 0,
        "games_per_week_hi": 2,
-       "players": 12,
-       "reached_104w": 0.198,
+       "players": 13,
+       "reached_104w": 0.192,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 2,
        "games_per_week_hi": 5,
-       "players": 8,
-       "reached_104w": 0.806,
+       "players": 7,
+       "reached_104w": 0.81,
        "weeks_p50": 43.3
       },
       {
@@ -533,7 +533,7 @@
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
        "players": 91,
-       "reached_104w": 0.795,
+       "reached_104w": 0.793,
        "weeks_p50": 30.6
       }
      ]
@@ -552,15 +552,15 @@
       {
        "games_per_week_lo": 0,
        "games_per_week_hi": 2,
-       "players": 12,
+       "players": 13,
        "reached_104w": 0.222,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 2,
        "games_per_week_hi": 5,
-       "players": 8,
-       "reached_104w": 0.514,
+       "players": 7,
+       "reached_104w": 0.524,
        "weeks_p50": null
       },
       {
@@ -585,7 +585,7 @@
      "players": 125,
      "reached_52w": 0.084,
      "reached_104w": 0.282,
-     "reached_156w": 0.315,
+     "reached_156w": 0.313,
      "weeks_p25": 30.5,
      "weeks_p50": 56.4,
      "weeks_p75": 69.4,
@@ -593,15 +593,15 @@
       {
        "games_per_week_lo": 0,
        "games_per_week_hi": 2,
-       "players": 12,
+       "players": 13,
        "reached_104w": 0.167,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 2,
        "games_per_week_hi": 5,
-       "players": 8,
-       "reached_104w": 0.417,
+       "players": 7,
+       "reached_104w": 0.429,
        "weeks_p50": null
       },
       {
@@ -615,7 +615,7 @@
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
        "players": 91,
-       "reached_104w": 0.261,
+       "reached_104w": 0.26,
        "weeks_p50": 62.8
       }
      ]
@@ -634,14 +634,14 @@
       {
        "games_per_week_lo": 0,
        "games_per_week_hi": 2,
-       "players": 12,
+       "players": 13,
        "reached_104w": 0.0,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 2,
        "games_per_week_hi": 5,
-       "players": 8,
+       "players": 7,
        "reached_104w": 0.143,
        "weeks_p50": null
       },
@@ -675,14 +675,14 @@
       {
        "games_per_week_lo": 0,
        "games_per_week_hi": 2,
-       "players": 12,
+       "players": 13,
        "reached_104w": 0.0,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 2,
        "games_per_week_hi": 5,
-       "players": 8,
+       "players": 7,
        "reached_104w": 0.143,
        "weeks_p50": null
       },
@@ -697,7 +697,7 @@
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
        "players": 91,
-       "reached_104w": 0.102,
+       "reached_104w": 0.101,
        "weeks_p50": 82.6
       }
      ]
@@ -716,14 +716,14 @@
       {
        "games_per_week_lo": 0,
        "games_per_week_hi": 2,
-       "players": 12,
+       "players": 13,
        "reached_104w": 0.0,
        "weeks_p50": null
       },
       {
        "games_per_week_lo": 2,
        "games_per_week_hi": 5,
-       "players": 8,
+       "players": 7,
        "reached_104w": 0.143,
        "weeks_p50": null
       },
@@ -1746,10 +1746,17 @@
        "weeks_p50": null
       },
       {
+       "games_per_week_lo": 5,
+       "games_per_week_hi": 10,
+       "players": 5,
+       "reached_104w": 1.0,
+       "weeks_p50": null
+      },
+      {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 31,
-       "reached_104w": 0.093,
+       "players": 30,
+       "reached_104w": 0.062,
        "weeks_p50": null
       }
      ]
@@ -1773,9 +1780,16 @@
        "weeks_p50": null
       },
       {
+       "games_per_week_lo": 5,
+       "games_per_week_hi": 10,
+       "players": 5,
+       "reached_104w": 0.0,
+       "weeks_p50": null
+      },
+      {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 31,
+       "players": 30,
        "reached_104w": 0.0,
        "weeks_p50": null
       }
@@ -1800,9 +1814,16 @@
        "weeks_p50": null
       },
       {
+       "games_per_week_lo": 5,
+       "games_per_week_hi": 10,
+       "players": 5,
+       "reached_104w": 0.0,
+       "weeks_p50": null
+      },
+      {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 31,
+       "players": 30,
        "reached_104w": 0.0,
        "weeks_p50": null
       }
@@ -1827,9 +1848,16 @@
        "weeks_p50": null
       },
       {
+       "games_per_week_lo": 5,
+       "games_per_week_hi": 10,
+       "players": 5,
+       "reached_104w": 0.0,
+       "weeks_p50": null
+      },
+      {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 31,
+       "players": 30,
        "reached_104w": 0.0,
        "weeks_p50": null
       }
@@ -1854,9 +1882,16 @@
        "weeks_p50": null
       },
       {
+       "games_per_week_lo": 5,
+       "games_per_week_hi": 10,
+       "players": 5,
+       "reached_104w": 0.0,
+       "weeks_p50": null
+      },
+      {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 31,
+       "players": 30,
        "reached_104w": 0.0,
        "weeks_p50": null
       }
@@ -1881,9 +1916,16 @@
        "weeks_p50": null
       },
       {
+       "games_per_week_lo": 5,
+       "games_per_week_hi": 10,
+       "players": 5,
+       "reached_104w": 0.0,
+       "weeks_p50": null
+      },
+      {
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
-       "players": 31,
+       "players": 30,
        "reached_104w": 0.0,
        "weeks_p50": null
       }
@@ -1897,9 +1939,9 @@
      "from_center": 1500,
      "gain": 100,
      "players": 91,
-     "reached_52w": 0.554,
-     "reached_104w": 0.811,
-     "reached_156w": 0.908,
+     "reached_52w": 0.566,
+     "reached_104w": 0.816,
+     "reached_156w": 0.91,
      "weeks_p25": 17.0,
      "weeks_p50": 30.1,
      "weeks_p75": 56.4,
@@ -1929,8 +1971,8 @@
        "games_per_week_lo": 10,
        "games_per_week_hi": 1000,
        "players": 73,
-       "reached_104w": 0.833,
-       "weeks_p50": 23.8
+       "reached_104w": 0.839,
+       "weeks_p50": 30.1
       }
      ]
     },
@@ -2186,7 +2228,7 @@
      "players": 90,
      "reached_52w": 0.297,
      "reached_104w": 0.488,
-     "reached_156w": 0.624,
+     "reached_156w": 0.623,
      "weeks_p25": 30.2,
      "weeks_p50": 43.3,
      "weeks_p75": 69.5,
@@ -2227,7 +2269,7 @@
      "players": 90,
      "reached_52w": 0.086,
      "reached_104w": 0.24,
-     "reached_156w": 0.312,
+     "reached_156w": 0.311,
      "weeks_p25": 43.5,
      "weeks_p50": 56.4,
      "weeks_p75": 85.8,
