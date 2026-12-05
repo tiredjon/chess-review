@@ -1,7 +1,7 @@
 "use client";
 
-// Звуки ходов как в Chess.com. Файлы лежат локально в web/public/chesscom/sounds/ (в git не
-// идут, как и фигуры); если их нет — играть просто нечего, ошибки глушатся.
+// Звуки ходов как в Chess.com. Файлы лежат в web/public/chesscom/sounds/ (в репозитории,
+// как и фигуры); если их нет — играть просто нечего, ошибки глушатся.
 import { useSyncExternalStore } from "react";
 import type { Color } from "./types";
 

@@ -139,15 +139,19 @@ make restore FILE=backups/chess_review-<дата>.dump   # вернуть раб
 
 Команды: `/lichess <ник>`, `/chesscom <ник>`, просто ник — кнопки выбора площадки, `/lang ru|en` — язык ответов, `/help`. Анализ считает тот же воркер, что и для приложения; бот получает обновления long polling'ом (вебхук и открытый порт не нужны). Локально без Docker: `cd backend && uv run python -m app.bot`.
 
-## Тема Chess.com (необязательно)
+## Тема Chess.com
 
-По умолчанию доска — процедурная «деревянная», фигуры — набор Celtic (MIT, `web/public/pieces/`), звуков нет. Для личного использования можно положить картинки и звуки Chess.com в `web/public/chesscom/` (папка в `.gitignore`, в репозиторий не попадает):
+Фигуры, доска и звуки Chess.com лежат в `web/public/chesscom/` и приходят вместе с клоном — ничего докладывать не нужно. Они только для личного использования: репозиторий из-за них должен оставаться приватным.
 
-- `pieces/{wk,wq,wr,wb,wn,wp,bk,bq,br,bb,bn,bp}.png` — фигуры, например набор `neo_wood` 300 px: `https://images.chesscomfiles.com/chess-themes/pieces/neo_wood/300/wk.png`;
+Если папку удалить, приложение откатывается на запасное оформление: процедурная «деревянная» доска, фигуры Celtic (MIT, `web/public/pieces/`), без звуков. Наличие проверяется по `pieces/wk.png` и `board.png`.
+
+Состав папки (для замены набора):
+
+- `pieces/{wk,wq,wr,wb,wn,wp,bk,bq,br,bb,bn,bp}.png` — фигуры, набор `neo_wood` 300 px: `https://images.chesscomfiles.com/chess-themes/pieces/neo_wood/300/wk.png`;
 - `board.png` — доска 8×8 без координат (приложение рисует свои);
 - `sounds/*.mp3` — `move-self`, `move-opponent`, `capture`, `castle`, `move-check`, `promote`, `game-start`, `game-end`, `illegal`, `correct`, `incorrect`, `notify` из `https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/<имя>.mp3`.
 
-curl и скрипты упираются в проверку Cloudflare, поэтому файлы сохраняются из обычной вкладки браузера: открыть ссылку и сохранить, или выполнить `fetch(...)` в консоли страницы на localhost (CDN отдаёт картинки с CORS). Наличие проверяется по `pieces/wk.png` и `board.png`; файлы подхватываются после перезагрузки страницы. Подробности — «Заметки по окружению» в SPEC.md.
+curl и скрипты упираются в проверку Cloudflare, поэтому новые файлы сохраняются из обычной вкладки браузера. Подробности — «Заметки по окружению» в SPEC.md.
 
 ## Тесты
 
