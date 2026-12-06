@@ -48,7 +48,7 @@ from app.coach.norms import (
     TARGETS,
     nearest_center,
 )
-from app.coach.norms.db import service_user
+from app.coach.norms.db import service_user_id
 from app.coach.norms_data import DATA_DIR, parse_norms, parse_trajectories
 from app.db.models import GameSource
 from app.review.motifs.base import MotifType
@@ -349,8 +349,8 @@ def observed_points(
 
 
 async def _sample_games(session: AsyncSession, tc: str) -> list[SampleGame]:
-    user = await service_user(session)
-    aggs = await load_game_aggs(session, user_games(user.id, GameSource.CHESSCOM, tc))  # type: ignore[arg-type]
+    user_id = await service_user_id(session)
+    aggs = await load_game_aggs(session, user_games(user_id, GameSource.CHESSCOM, tc))  # type: ignore[arg-type]
     rows = await session.execute(
         text("SELECT game_id, username, rating FROM norms_samples WHERE time_class = :tc"),
         {"tc": tc},

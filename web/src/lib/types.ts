@@ -462,3 +462,35 @@ export type ExploreOut = {
   depth: number;
   lines: { cp: number | null; mate: number | null; pv: LineMove[] }[];
 };
+
+// --- Сравнение с игроками своего рейтинга (GET /stats/peers) ---
+
+export type PeerGrade = "A" | "B" | "C" | "D" | "F";
+export type PeerUnit = "count" | "pct" | "per_100" | "accuracy";
+export type PeerSectionKey = "opening" | "tactics_found" | "tactics_allowed" | "endgame_win" | "endgame_theme";
+
+export type PeerRow = {
+  key: string;
+  /** null — данных мало (`n` < `min_n`). */
+  value: number | null;
+  n: number;
+  min_n: number;
+  /** Медиана группы эталона; null — эталона нет. */
+  peer: number | null;
+  percentile: number | null;
+  grade: PeerGrade | null;
+  direction: "higher_better" | "lower_better";
+  unit: PeerUnit;
+};
+
+export type PeerStats = {
+  filters: { source: GameSource | null; time_class: TimeClass | null };
+  time_class: TimeClass | null;
+  norm_time_class: TimeClass | null;
+  rating: number | null;
+  band_center: number | null;
+  band_far: boolean;
+  norms_version: string;
+  games: number;
+  sections: { key: PeerSectionKey; rows: PeerRow[] }[];
+};

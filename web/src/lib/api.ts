@@ -30,6 +30,7 @@ import type {
   RushRunResult,
   RushRuns,
   RushVariant,
+  PeerStats,
   Stats,
   StreamToken,
   Summary,
@@ -211,6 +212,13 @@ export const api = {
     if (params.timeClass) query.set("time_class", params.timeClass);
     const qs = query.toString();
     return request<Stats>(`/stats/me${qs ? `?${qs}` : ""}`);
+  },
+  peerStats: (params: { source?: GameSource | null; timeClass?: TimeClass | null }) => {
+    const query = new URLSearchParams();
+    if (params.source) query.set("source", params.source);
+    if (params.timeClass) query.set("time_class", params.timeClass);
+    const qs = query.toString();
+    return request<PeerStats>(`/stats/peers${qs ? `?${qs}` : ""}`);
   },
 
   nextPuzzle: (params: { exclude?: string[]; mode?: PuzzleMode } & Partial<PuzzleFilters> = {}) => {

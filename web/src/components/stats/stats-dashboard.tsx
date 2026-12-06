@@ -15,6 +15,7 @@ import { ErrorText, Panel } from "../ui";
 import { AccuracyChart } from "./accuracy-chart";
 import { BrilliantMoves } from "./brilliant-moves";
 import { StatsFilters } from "./filters";
+import { PeerStatsPanels } from "./peer-stats";
 import { TimePanel } from "./time-stats";
 
 type Props = { source: GameSource | null; timeClass: TimeClass | null };
@@ -67,14 +68,14 @@ export function StatsDashboard({ source, timeClass }: Props) {
         !error && <BodySkeleton />
       ) : (
         <div className={`transition-opacity ${loading ? "opacity-50" : ""}`} aria-busy={loading}>
-          <StatsBody stats={stats} filtered={source !== null || timeClass !== null} />
+          <StatsBody stats={stats} filtered={source !== null || timeClass !== null} source={source} timeClass={timeClass} />
         </div>
       )}
     </div>
   );
 }
 
-function StatsBody({ stats, filtered }: { stats: Stats; filtered: boolean }) {
+function StatsBody({ stats, filtered, source, timeClass }: { stats: Stats; filtered: boolean } & Props) {
   const { t } = useI18n();
   const { empty } = t.stats;
   const { totals } = stats;
@@ -128,6 +129,7 @@ function StatsBody({ stats, filtered }: { stats: Stats; filtered: boolean }) {
           <Classes stats={stats} />
         </div>
       )}
+      {!noAnalysis && <PeerStatsPanels source={source} timeClass={timeClass} />}
       {stats.time && <TimePanel time={stats.time} />}
       <Openings stats={stats} />
       {!noAnalysis && <BrilliantMoves stats={stats} />}

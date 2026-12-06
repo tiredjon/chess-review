@@ -7,7 +7,9 @@ import pytest
 
 from app.coach.lessons import METRIC_LESSONS
 from app.coach.metrics import (
+    FAMILY_OF,
     METRIC_KEYS,
+    TABLE_METRICS,
     GameAgg,
     PhaseAgg,
     compute_metrics,
@@ -107,3 +109,55 @@ def test_motifs_per_100_own_moves() -> None:
 def test_empty_games_have_no_metrics() -> None:
     assert compute_metrics([]) == {}
     assert compute_metrics([_game(moves=0)]) == {}
+
+
+def test_table_metrics_opening_and_tactics() -> None:
+    games = [
+        _game(moves=50, book_moves=4, opening_errors=1, brilliant=1,
+              tactics={"fork": (1, 2)}, allowed={"free_piece": 2}),
+        _game(moves=50, book_moves=2, opening_errors=0, tactics={"fork": (2, 2), "pin": (0, 1)}),
+    ]  # fmt: skip
+    m = compute_metrics(games, TABLE_METRICS)
+    assert m["book_moves"].value == pytest.approx(3.0)
+    assert m["book_moves"].n == 2
+    assert m["opening_errors"].value == pytest.approx(0.5)
+    # Найдено 3 вилки из 4 возможностей — доля по возможностям, а не по партиям.
+    assert m["found:fork"].value == pytest.approx(75.0)
+    assert m["found:fork"].n == 4
+    assert m["found:pin"].value == 0.0
+    assert "found:checkmate" not in m
+    assert m["found:brilliant"].value == pytest.approx(1.0)
+    assert m["allowed:free_piece"].value == pytest.approx(2.0)
+    assert m["allowed:fork"].value == 0.0
+
+
+def test_table_metrics_endgame() -> None:
+    games = [
+        _game(endgame_start=80.0, outcome="win"),
+        _game(endgame_start=70.0, outcome="draw"),
+        _game(endgame_start=50.0, outcome="win"),
+        _game(endgame_start=20.0, outcome="loss"),
+        _game(endgame_start=None, outcome="win"),
+        _game(
+            endgame_start=50.0,
+            outcome=None,
+            endgame_themes={"rook": PhaseAgg(10, 800.0), "pawn": PhaseAgg(5, 450.0)},
+        ),
+        _game(endgame_themes={"rook": PhaseAgg(30, 2700.0)}),
+    ]
+    m = compute_metrics(games, TABLE_METRICS)
+    assert m["endgame_win_better"].value == pytest.approx(50.0)
+    assert m["endgame_win_better"].n == 2
+    assert m["endgame_win_equal"].value == pytest.approx(100.0)
+    assert m["endgame_win_worse"].value == 0.0
+    assert m["endgame_acc_rook"].value == pytest.approx(3500 / 40)
+    assert m["endgame_acc_pawn"].value == pytest.approx(90.0)
+    assert "endgame_acc_queen" not in m
+
+
+def test_tactic_families_cover_motif_types() -> None:
+    from app.review.motifs.base import MotifType  # noqa: PLC0415
+
+    assert set(FAMILY_OF) == {m.value for m in MotifType}
+    assert spec_for("found:fork") is not None
+    assert spec_for("allowed:pin") is not None

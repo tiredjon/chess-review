@@ -596,6 +596,53 @@ class StatsOut(BaseModel):
     time: TimeStats | None = None
 
 
+# --- Сравнение с игроками своего рейтинга (GET /stats/peers) ---
+
+PeerGrade = Literal["A", "B", "C", "D", "F"]
+PeerUnit = Literal["count", "pct", "per_100", "accuracy"]
+PeerSectionKey = Literal[
+    "opening", "tactics_found", "tactics_allowed", "endgame_win", "endgame_theme"
+]
+
+
+class PeerRow(BaseModel):
+    """Строка таблицы. `value: null` — данных у пользователя мало (меньше `min_n`);
+    `peer` — медиана группы эталона (null — эталона нет); `grade` — по перцентилю среди
+    группы (A ≥ 80, B ≥ 60, C ≥ 40, D ≥ 20, иначе F)."""
+
+    key: str
+    value: float | None
+    n: int
+    min_n: int
+    peer: float | None
+    percentile: float | None
+    grade: PeerGrade | None
+    direction: Literal["higher_better", "lower_better"]
+    unit: PeerUnit
+
+
+class PeerSection(BaseModel):
+    key: PeerSectionKey
+    rows: list[PeerRow]
+
+
+class PeerStatsOut(BaseModel):
+    """`time_class` — контроль сравнения (фильтр или самый частый у разобранных партий;
+    null — разобранных партий нет). `rating` — последний рейтинг Chess.com в этом контроле;
+    `band_center` — группа эталона, `band_far` — она дальше ±100 от рейтинга (эталон собран
+    не для всех рейтингов). У Lichess эталона нет: `peer` и `grade` пусты."""
+
+    filters: StatsFilters
+    time_class: TimeClass | None
+    norm_time_class: TimeClass | None
+    rating: int | None
+    band_center: int | None
+    band_far: bool
+    norms_version: str
+    games: int
+    sections: list[PeerSection]
+
+
 # --- Пазлы (GET /puzzles/next, POST /puzzles/{id}/attempt) ---
 
 UciMove = Annotated[str, Field(pattern=r"^[a-h][1-8][a-h][1-8][qrbn]?$")]
