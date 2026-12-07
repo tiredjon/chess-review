@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { Dict } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { motifName } from "@/lib/motifs";
 import type { Phase, PuzzleFilters, PuzzleThemes } from "@/lib/types";
@@ -12,6 +13,47 @@ type Props = {
   themes: PuzzleThemes | null;
   onChange: (filters: PuzzleFilters) => void;
 };
+
+// Тем десятки: сначала видны самые частые, остальные — по «Ещё».
+const THEMES_SHOWN = 12;
+
+/** «Вилка · Эндшпиль» — выбранные фильтры одной строкой (пусто — без фильтров). */
+export function filterSummary(t: Dict, filters: PuzzleFilters): string {
+  const copy = t.puzzles.filters;
+  return [
+    filters.origin && copy.origins[filters.origin],
+    filters.theme && motifName(t, filters.theme),
+    filters.phase && t.common.phases[filters.phase],
+    filters.eco,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Кнопка над доской: открывает панель фильтров и показывает, что выбрано. */
+export function FilterToggle({ filters, open, onToggle }: { filters: PuzzleFilters; open: boolean; onToggle: () => void }) {
+  const { t } = useI18n();
+  const summary = filterSummary(t, filters);
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls="puzzle-filter-body"
+      onClick={onToggle}
+      className={`flex min-h-11 min-w-0 items-center gap-2 rounded-xl px-3 max-sm:w-full text-sm font-bold ${
+        open || summary ? "bg-raised text-ink" : "bg-panel text-soft hover:bg-raised hover:text-ink"
+      } ${summary ? "ring-2 ring-green ring-inset" : ""}`}
+    >
+      <svg aria-hidden viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+        <path d="M4 6h16M7 12h10M10 18h4" />
+      </svg>
+      <span className="min-w-0 flex-1 truncate text-left">{summary || t.puzzles.filters.active}</span>
+      <span aria-hidden className={`text-muted transition-transform ${open ? "rotate-180" : ""}`}>
+        ▾
+      </span>
+    </button>
+  );
+}
 
 /** Выбор источника (свои / Lichess), темы, фазы и дебюта партии — с числами пазлов из `/puzzles/themes`.
  * Числа у тем и фаз — под выбранный источник; темы без пазлов в нём скрыты. Дебют (ECO) есть
@@ -29,34 +71,13 @@ export function FilterBar({ filters, themes, onChange }: Props) {
     ? [...openings, { eco: filters.eco, name: null, total: 0 }]
     : openings;
 
-  // На телефоне фильтры сворачиваются (иначе доска уезжает за экран); сворачиваются по умолчанию,
-  // если выбор пришёл из ссылки. На широких экранах всегда развёрнуты.
-  const [open, setOpen] = useState(!hasFilters(filters));
-  const summary = [
-    filters.origin && copy.origins[filters.origin],
-    filters.theme && motifName(t, filters.theme),
-    filters.phase && t.common.phases[filters.phase],
-    filters.eco,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const [allThemes, setAllThemes] = useState(false);
+  const selectedHidden = themeRows.findIndex((row) => row.theme === filters.theme) >= THEMES_SHOWN;
+  const visibleThemes = allThemes || selectedHidden ? themeRows : themeRows.slice(0, THEMES_SHOWN);
 
   return (
     <div role="group" aria-label={copy.label} className="flex flex-col gap-3 rounded-xl bg-panel p-3 sm:p-4">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls="puzzle-filter-body"
-        onClick={() => setOpen((value) => !value)}
-        className="flex min-h-9 items-center gap-2 text-left text-sm font-bold lg:hidden"
-      >
-        <span className="text-xs font-bold uppercase tracking-wide text-muted">{copy.active}</span>
-        <span className="min-w-0 flex-1 truncate text-ink">{summary || copy.all}</span>
-        <span aria-hidden className={`text-muted transition-transform ${open ? "rotate-180" : ""}`}>
-          ▾
-        </span>
-      </button>
-      <div id="puzzle-filter-body" className={`${open ? "flex" : "hidden"} flex-col gap-3 lg:flex`}>
+      <div id="puzzle-filter-body" className="flex flex-col gap-3">
         <Row label={copy.origin}>
           <Chip active={filters.origin === null} onClick={() => onChange({ ...filters, origin: null })} className="min-h-9">
             {copy.all}
@@ -71,15 +92,12 @@ export function FilterBar({ filters, themes, onChange }: Props) {
               {copy.origins[origin]}
             </Chip>
           ))}
-          {themes?.puzzle_rating != null && (
-            <span className="self-center px-1 text-sm font-semibold text-muted">{copy.rating(themes.puzzle_rating)}</span>
-          )}
         </Row>
         <Row label={copy.theme}>
           <Chip active={filters.theme === null} onClick={() => onChange({ ...filters, theme: null })} className="min-h-9">
             {copy.all}
           </Chip>
-          {themeRows.map((row) => (
+          {visibleThemes.map((row) => (
             <Chip
               key={row.theme}
               active={filters.theme === row.theme}
@@ -90,6 +108,11 @@ export function FilterBar({ filters, themes, onChange }: Props) {
               {motifName(t, row.theme)} <span className="font-bold text-muted">{compact(originCount(row, filters.origin))}</span>
             </Chip>
           ))}
+          {visibleThemes.length < themeRows.length && (
+            <button type="button" onClick={() => setAllThemes(true)} className="min-h-9 px-2 text-sm font-bold text-green hover:underline">
+              {copy.more(themeRows.length - visibleThemes.length)}
+            </button>
+          )}
         </Row>
         <Row label={copy.phase}>
           <Chip active={filters.phase === null} onClick={() => onChange({ ...filters, phase: null })} className="min-h-9">

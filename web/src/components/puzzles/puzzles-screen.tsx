@@ -5,7 +5,7 @@ import { api, ApiError } from "@/lib/api";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import type { PuzzleFilters, PuzzleMode, PuzzleThemes } from "@/lib/types";
 import { ErrorText } from "../ui";
-import { ActiveFilters, FilterBar } from "./filter-bar";
+import { ActiveFilters, FilterBar, FilterToggle } from "./filter-bar";
 import { PuzzleSession } from "./puzzle-trainer";
 import { RushPanel } from "./rush-panel";
 import { type PuzzleView, viewHref } from "./puzzle-view";
@@ -22,6 +22,8 @@ export function PuzzlesScreen({ initial }: { initial: PuzzleView }) {
   const [themesError, setThemesError] = useState<string | null>(null);
   // Идёт забег: фильтры скрыты, на доску больше места.
   const [running, setRunning] = useState(false);
+  // Фильтры свёрнуты в кнопку рядом с вкладками: место над доской — только под вкладки.
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,13 +40,16 @@ export function PuzzlesScreen({ initial }: { initial: PuzzleView }) {
     setView(next);
     window.history.replaceState(null, "", viewHref(next));
   }, []);
-  // Что над доской: вкладки (+ фильтры в «По темам» / «На время», + «Завершить» в забеге).
-  const chrome = running ? "12rem" : view.mode === "srs" ? "9.5rem" : "21rem";
+  // Что над доской: вкладки (+ «Завершить» в забеге). Открытые фильтры доску не сжимают —
+  // они сдвигают её вниз, пока их не закроют.
+  const chrome = running ? "10rem" : "6.25rem";
+  const canFilter = view.mode !== "srs" && !running;
   const setFilters = (filters: PuzzleFilters) => change({ ...view, filters });
 
   return (
     <div className="flex flex-col gap-3" style={{ "--puzzle-chrome": chrome } as CSSProperties}>
-      <div role="tablist" aria-label={t.puzzles.tabs.label} className="grid grid-cols-3 gap-1 rounded-xl bg-panel p-1 sm:max-w-md">
+      <div className="flex flex-wrap items-center gap-2">
+      <div role="tablist" aria-label={t.puzzles.tabs.label} className="grid w-full grid-cols-3 gap-1 rounded-xl bg-panel p-1 sm:w-auto sm:min-w-96">
         {MODES.map((mode) => (
           <button
             key={mode}
@@ -62,9 +67,11 @@ export function PuzzlesScreen({ initial }: { initial: PuzzleView }) {
           </button>
         ))}
       </div>
+        {canFilter && <FilterToggle filters={view.filters} open={filtersOpen} onToggle={() => setFiltersOpen((open) => !open)} />}
+        {view.mode === "srs" ? <ActiveFilters filters={view.filters} onChange={setFilters} /> : null}
+      </div>
 
-      {view.mode !== "srs" && !running ? <FilterBar filters={view.filters} themes={themes} onChange={setFilters} /> : null}
-      {view.mode === "srs" ? <ActiveFilters filters={view.filters} onChange={setFilters} /> : null}
+      {canFilter && filtersOpen ? <FilterBar filters={view.filters} themes={themes} onChange={setFilters} /> : null}
       <ErrorText>{themesError}</ErrorText>
 
       <div role="tabpanel" id="puzzles-view" aria-labelledby={`puzzles-tab-${view.mode}`}>

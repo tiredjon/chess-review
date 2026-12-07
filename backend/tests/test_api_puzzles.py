@@ -275,8 +275,11 @@ async def test_next_returns_new_puzzle_with_source(
         "streak": 0,
         "next_review_at": None,
         "library": 0,
-        "puzzle_rating": None,
+        # Без партий с рейтингом — стартовый.
+        "puzzle_rating": 1500,
     }
+    # Свой пазл: рейтинг в партии неизвестен — от рейтинга пользователя, второй ход +100.
+    assert puzzle["rating"] == 1600
 
     skipped = await next_puzzle(client, exclude=[str(puzzle_ids["fork"])])
     assert skipped["puzzle"]["id"] == str(puzzle_ids["mate"])
@@ -307,6 +310,9 @@ async def test_solve_step_by_step(client: AsyncClient, puzzle_ids: dict[str, uui
     assert done["solution_san"] == ["Nc7+", "Kd7", "Nxa8"]
     assert done["box"] == 1
     assert done["streak"] == 1
+    # Первая попытка своего пазла меняет рейтинг.
+    assert done["rating_delta"] > 0
+    assert done["puzzle_rating"] == 1500 + done["rating_delta"]
     review = datetime.fromisoformat(done["next_review_at"])
     assert started + timedelta(days=1) <= review <= datetime.now(UTC) + timedelta(days=1)
 

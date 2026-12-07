@@ -319,6 +319,18 @@ async def user_rating(session: AsyncSession, user: User) -> int:
     return user.puzzle_rating
 
 
+# Свой пазл: сложность — рейтинг игрока в той партии (ошибка «на его уровне»), каждый
+# следующий ход решения сверх первого — дороже.
+OWN_EXTRA_MOVE = 100
+
+
+def own_puzzle_rating(game_elo: int | None, player_moves: int, fallback: int) -> int:
+    """Примерная сложность пазла из своей партии; без рейтинга партии — от `fallback`."""
+    base = game_elo if game_elo else fallback
+    rating = base + OWN_EXTRA_MOVE * max(0, player_moves - 1)
+    return max(MIN_RATING, min(MAX_RATING, rating))
+
+
 def expected_score(rating: int, opponent: int) -> float:
     return 1.0 / (1.0 + 10 ** ((opponent - rating) / 400))
 

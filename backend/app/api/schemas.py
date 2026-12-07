@@ -690,8 +690,9 @@ class PuzzleOut(BaseModel):
     next_review_at: datetime | None
     last_move: PuzzleLastMove | None
     source: PuzzleSource | None
-    # Пазл библиотеки Lichess: его id (ссылка lichess.org/training/{id}) и рейтинг.
+    # Пазл библиотеки Lichess: его id (ссылка lichess.org/training/{id}).
     lichess_id: str | None = None
+    # Рейтинг пазла: у библиотеки — Lichess, у своего — оценка по рейтингу в той партии.
     rating: int | None = None
 
 
@@ -707,7 +708,7 @@ class PuzzleCounts(BaseModel):
     next_review_at: datetime | None
     # Пазлов библиотеки Lichess под фильтрами (0 — не импортирована или фильтр по дебюту).
     library: int = 0
-    # Рейтинг пользователя в пазлах библиотеки (None — ещё не решал).
+    # Рейтинг пользователя в пазлах (до первой попытки — стартовый, по рейтингу партий).
     puzzle_rating: int | None = None
 
 
@@ -742,7 +743,7 @@ class AttemptOut(BaseModel):
     box: int | None = None
     next_review_at: datetime | None = None
     streak: int | None = None
-    # Пазл библиотеки, первая попытка вне забега: рейтинг пользователя после неё и изменение.
+    # Рейтинг пользователя после попытки; изменение — у первой попытки пазла вне забега.
     puzzle_rating: int | None = None
     rating_delta: int | None = None
 
