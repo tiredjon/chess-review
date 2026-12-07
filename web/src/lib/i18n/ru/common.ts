@@ -40,6 +40,7 @@ export const common = {
     weaknesses: "Слабые места",
     endgames: "Тренажёр эндшпиля",
     middlegames: "Тренажёр миттельшпиля",
+    tamerlane: "Шахматы Тамерлана",
     // Сессия 17: тренер.
     coach: "Тренер",
     coachLesson: "Урок тренера",

@@ -36,6 +36,7 @@ export const common: Dict["common"] = {
     weaknesses: "Weak spots",
     endgames: "Endgame trainer",
     middlegames: "Middlegame trainer",
+    tamerlane: "Tamerlane chess",
     coach: "Coach",
     coachLesson: "Coach lesson",
   },
