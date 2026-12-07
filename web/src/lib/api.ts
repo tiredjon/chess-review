@@ -234,7 +234,7 @@ export const api = {
   },
   attemptPuzzle: (
     id: string,
-    body: { moves_uci: string[]; hint_used?: boolean; gave_up?: boolean; mode?: PuzzleMode; retry?: boolean },
+    body: { moves_uci: string[]; hint_used?: boolean; gave_up?: boolean; mode?: PuzzleMode },
   ) => post<PuzzleAttempt>(`/puzzles/${id}/attempt`, body),
   puzzleThemes: () => request<PuzzleThemes>("/puzzles/themes"),
   rushRuns: (variant: RushVariant) => request<RushRuns>(`/puzzles/rush?variant=${variant}`),

@@ -110,7 +110,7 @@ make restore FILE=backups/chess_review-<дата>.dump   # вернуть раб
 | `RATE_LIMIT_IMPORT`, `RATE_LIMIT_ANALYZE`, `RATE_LIMIT_LLM` | 30/hour, 100/hour, 300/hour | на пользователя; LLM не считается при `LLM_PROVIDER=none` |
 | `RATE_LIMIT_LOGIN`, `RATE_LIMIT_REGISTER` | 10/minute, 10/hour | на IP (`TRUST_FORWARDED_FOR=true` — IP из `X-Forwarded-For` за своим прокси) |
 | `STOCKFISH_PATH`, `ENGINE_POOL_SIZE`, `ENGINE_THREADS`, `ENGINE_HASH_MB` | `stockfish`, 4, 1, 128 | движок и пул процессов |
-| `ANALYSIS_DEPTH`, `ANALYSIS_MULTIPV` | 18, 3 | глубина анализа и число линий |
+| `ANALYSIS_DEPTH`, `ANALYSIS_MULTIPV` | 18, 2 | глубина анализа и число линий |
 | `WORKER_MAX_JOBS`, `ANALYSIS_JOB_TIMEOUT_S` | 2, 1800 | партий одновременно в воркере и таймаут одной |
 | `IMPORT_USER_AGENT`, `LICHESS_TOKEN` | — | User-Agent обязателен для Lichess; токен необязателен (быстрее выгрузка) |
 | `LLM_PROVIDER` | `none` | `none` / `gemini` / `openai` / `anthropic`; ключ — `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` |

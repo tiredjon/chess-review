@@ -37,7 +37,9 @@ const SELECTED = "rgba(127, 176, 74, 0.6)";
 const HINT = "rgba(92, 168, 222, 0.7)";
 const BEST_ARROW = "rgba(127, 176, 74, 0.9)";
 
-type Status = "intro" | "playing" | "waiting" | "solved" | "failed";
+// `wrong` — неверный ход на доске: решение не показываем, игрок выбирает «Ещё раз»,
+// «Подсказка» или «Показать решение» (как у Chess.com).
+type Status = "intro" | "playing" | "waiting" | "wrong" | "solved" | "failed";
 
 type Game = {
   puzzle: Puzzle;
@@ -57,8 +59,9 @@ type Game = {
   arrow: string | null;
   /** Индекс хода в решении, на котором игрок ошибся или сдался. */
   failedAt: number | null;
-  /** Повторная попытка после ошибки: сервер проверяет ходы, но ничего не записывает. */
-  retry: boolean;
+  /** После первой ошибки попытка уже записана на сервере: дальше ходы сверяются с решением
+   * здесь (повторные попытки в зачёт не идут). */
+  solution: string[] | null;
 };
 
 // Ошибка запроса: текст API (уже на языке интерфейса) или ключ запасного текста — его подставляет
@@ -85,29 +88,7 @@ function startGame(puzzle: Puzzle): Game {
     outcome: null,
     arrow: null,
     failedAt: null,
-    retry: false,
-  };
-}
-
-/** «Попробовать ещё раз»: позиция перед ошибкой (или перед «Показать решение»), без стрелки
- * верного хода; первая попытка уже записана, эта — нет. */
-function retryGame(game: Game): Game {
-  const moves = game.moves.slice(0, game.failedAt ?? 0);
-  let fen = game.puzzle.fen;
-  for (const uci of moves) fen = applyUci(fen, uci) ?? fen;
-  return {
-    ...game,
-    status: "playing",
-    fen,
-    moves,
-    lastMove: moves.at(-1) ?? game.puzzle.last_move?.uci ?? null,
-    badge: null,
-    selected: null,
-    hintShown: false,
-    outcome: null,
-    arrow: null,
-    failedAt: null,
-    retry: true,
+    solution: null,
   };
 }
 
@@ -267,13 +248,7 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
   const submit = useCallback(
     (current: Game, moves: string[], extra: { gave_up?: boolean } = {}) => {
       api
-        .attemptPuzzle(current.puzzle.id, {
-          moves_uci: moves,
-          hint_used: current.hintUsed,
-          mode,
-          ...(current.retry ? { retry: true } : {}),
-          ...extra,
-        })
+        .attemptPuzzle(current.puzzle.id, { moves_uci: moves, hint_used: current.hintUsed, mode, ...extra })
         .then((result) => {
           if (result.result === "continue" && result.reply_uci) {
             const reply = result.reply_uci;
@@ -314,9 +289,26 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
             playSolution(solution, moves.length);
             return;
           }
-          // Неверный ход виден со значком, затем откат и верный ход стрелкой.
           const prefix = moves.slice(0, -1);
           playSound("incorrect");
+          if (!isRush) {
+            // Как у Chess.com: неверный ход остаётся на доске со значком, решение скрыто —
+            // дальше «Ещё раз», «Подсказка» или «Показать решение».
+            setGame((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    status: "wrong",
+                    hintShown: false,
+                    failedAt: prefix.length,
+                    solution,
+                    badge: last ? { square: uciSquares(last).to, value: "blunder" } : null,
+                  }
+                : prev,
+            );
+            return;
+          }
+          // Забег: неверный ход виден со значком, затем откат и верный ход стрелкой.
           setGame((prev) =>
             prev
               ? {
@@ -339,11 +331,98 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
         })
         .catch((err) => {
           setError({ message: apiMessage(err), fallback: "checkError" });
-          setGame((prev) => (prev ? (prev.retry ? retryGame({ ...prev, failedAt: prev.moves.length - 1 }) : startGame(prev.puzzle)) : prev));
+          setGame((prev) => (prev ? startGame(prev.puzzle) : prev));
         });
     },
     [finish, isRush, later, load, mode, playSolution],
   );
+
+  /** Повторная попытка после ошибки: ход сверяется с решением без сервера (как на сервере:
+   * совпадение клеток, на последнем ходе — ещё и любой мат). */
+  const checkLocally = useCallback(
+    (current: Game, uci: string, san: string) => {
+      const solution = current.solution!;
+      const index = current.moves.length;
+      const expected = solution[index];
+      const { from, to } = uciSquares(uci);
+      const same = expected !== undefined && uciSquares(expected).from === from && uciSquares(expected).to === to;
+      const last = index === solution.length - 1;
+      const played = same ? expected : uci;
+      const fen = applyUci(current.fen, played) ?? current.fen;
+      const moves = [...current.moves, played];
+      const base = { ...current, fen, moves, lastMove: played, selected: null, hintShown: false };
+      if (!same && !(last && san.endsWith("#"))) {
+        playSound("incorrect");
+        setGame({ ...base, status: "wrong", failedAt: index, badge: { square: to, value: "blunder" } });
+        return;
+      }
+      if (last || moves.length >= solution.length) {
+        later(200, () => playSound("correct"));
+        setGame({ ...base, status: "solved", badge: { square: to, value: "best" } });
+        return;
+      }
+      const reply = solution[moves.length];
+      setGame({ ...base, status: "waiting", badge: null });
+      later(REPLY_DELAY_MS, () =>
+        setGame((prev) => {
+          if (!prev || prev.puzzle.id !== current.puzzle.id) return prev;
+          playMove(uciSan(prev.fen, reply) ?? "", opposite(prev.puzzle.color), prev.puzzle.color);
+          return {
+            ...prev,
+            status: "playing",
+            fen: applyUci(prev.fen, reply) ?? prev.fen,
+            moves: [...prev.moves, reply],
+            lastMove: reply,
+          };
+        }),
+      );
+    },
+    [later],
+  );
+
+  /** «Ещё раз» после неверного хода: откат к позиции до него; `withHint` — сразу подсветить фигуру. */
+  const retry = useCallback((withHint = false) => {
+    setGame((prev) => {
+      if (!prev || prev.status !== "wrong" || prev.failedAt === null) return prev;
+      const prefix = prev.moves.slice(0, prev.failedAt);
+      let fen = prev.puzzle.fen;
+      for (const uci of prefix) fen = applyUci(fen, uci) ?? fen;
+      return {
+        ...prev,
+        status: "playing",
+        fen,
+        moves: prefix,
+        lastMove: prefix.at(-1) ?? prev.puzzle.last_move?.uci ?? null,
+        badge: null,
+        selected: null,
+        hintShown: withHint,
+        hintUsed: prev.hintUsed || withHint,
+      };
+    });
+  }, []);
+
+  /** «Показать решение» после ошибки: откат и верный ход стрелкой; полное решение — в панели. */
+  const revealSolution = useCallback(() => {
+    setGame((prev) => {
+      if (!prev || !prev.solution || (prev.status !== "wrong" && prev.status !== "playing")) return prev;
+      const at = prev.status === "wrong" && prev.failedAt !== null ? prev.failedAt : prev.moves.length;
+      const prefix = prev.moves.slice(0, at);
+      let fen = prev.puzzle.fen;
+      for (const uci of prefix) fen = applyUci(fen, uci) ?? fen;
+      return {
+        ...prev,
+        status: "failed",
+        fen,
+        moves: prefix,
+        failedAt: at,
+        lastMove: prefix.at(-1) ?? null,
+        badge: null,
+        selected: null,
+        hintShown: false,
+        arrow: prev.solution[at] ?? null,
+      };
+    });
+  }, []);
 
   const tryMove = useCallback(
     (from: string, to: string): boolean => {
@@ -357,6 +436,10 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
       const san = uciSan(game.fen, uci) ?? "";
       playMove(san, game.puzzle.color, game.puzzle.color);
       const moves = [...game.moves, uci];
+      if (game.solution) {
+        checkLocally(game, uci, san);
+        return true;
+      }
       const next: Game = {
         ...game,
         status: "waiting",
@@ -371,7 +454,7 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
       submit(next, moves);
       return true;
     },
-    [game, submit],
+    [game, submit, checkLocally],
   );
 
   const onSquareClick = useCallback(
@@ -389,14 +472,13 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
     [game, tryMove],
   );
 
-  const retry = useCallback(() => {
-    clearTimers();
-    setGame((prev) => (prev && prev.status === "failed" ? retryGame(prev) : prev));
-  }, [clearTimers]);
-
   const showHint = () => setGame((prev) => (prev && prev.status === "playing" ? { ...prev, hintShown: true, hintUsed: true } : prev));
 
   const giveUp = () => {
+    if (game?.solution) {
+      revealSolution();
+      return;
+    }
     if (!game || game.status !== "playing") return;
     const next: Game = { ...game, status: "waiting" };
     setGame(next);
@@ -408,8 +490,8 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
     function onKey(event: KeyboardEvent) {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === "m" || event.key === "M" || event.key === "ь" || event.key === "Ь") toggleMuted();
-      if (!isRush && game?.status === "failed" && ["r", "R", "к", "К"].includes(event.key)) retry();
-      if (!isRush && (event.key === "n" || event.key === "ArrowRight") && (game?.status === "solved" || game?.status === "failed")) load();
+      if (!isRush && (event.key === "n" || event.key === "ArrowRight") && (game?.status === "solved" || game?.status === "failed" || game?.status === "wrong")) load();
+      if (game?.status === "wrong" && (event.key === "r" || event.key === "R" || event.key === "к" || event.key === "К")) retry();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -560,14 +642,26 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
               <Button variant="raised" onClick={giveUp} disabled={game.status !== "playing"}>
                 {t.puzzles.rush.skip}
               </Button>
+            ) : game.status === "wrong" ? (
+              <>
+                <Button size="lg" onClick={() => retry()}>
+                  {t.puzzles.retry}
+                </Button>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="raised" onClick={() => retry(true)} disabled={!puzzle.hints[playerMove]}>
+                    {t.puzzles.hint}
+                  </Button>
+                  <Button variant="raised" onClick={revealSolution}>
+                    {t.puzzles.showSolution}
+                  </Button>
+                </div>
+                <Button variant="raised" onClick={load} disabled={loading}>
+                  {loading ? t.puzzles.loading : t.puzzles.next}
+                </Button>
+              </>
             ) : finished ? (
               <>
-                {game.status === "failed" && (
-                  <Button size="lg" onClick={retry}>
-                    {t.puzzles.retry}
-                  </Button>
-                )}
-                <Button size="lg" variant={game.status === "failed" ? "raised" : undefined} onClick={load} disabled={loading}>
+                <Button size="lg" onClick={load} disabled={loading}>
                   {loading ? t.puzzles.loading : t.puzzles.next}
                 </Button>
                 {game.status === "failed" && game.outcome?.solution_uci && (
@@ -601,13 +695,15 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
 
 function TurnBanner({ color, status }: { color: Color; status: Status }) {
   const { banner } = useI18n().t.puzzles;
-  const text = status === "solved" ? banner.solved : status === "failed" ? banner.failed : banner[color];
+  const text =
+    status === "solved" ? banner.solved : status === "failed" ? banner.failed : status === "wrong" ? banner.wrong : banner[color];
+  const missed = status === "failed" || status === "wrong";
   const tone =
-    status === "solved" ? "bg-green text-white" : status === "failed" ? "bg-danger/90 text-white" : color === "white" ? "bg-white text-[#2c2925]" : "bg-sunken text-ink";
+    status === "solved" ? "bg-green text-white" : missed ? "bg-danger/90 text-white" : color === "white" ? "bg-white text-[#2c2925]" : "bg-sunken text-ink";
   return (
     <div className={`flex items-center gap-2 rounded-lg px-4 py-3 text-lg font-extrabold ${tone}`}>
       {status === "solved" && <ClassBadge value="best" size={24} title={false} />}
-      {status === "failed" && <ClassBadge value="blunder" size={24} title={false} />}
+      {missed && <ClassBadge value="blunder" size={24} title={false} />}
       {text}
     </div>
   );
@@ -632,13 +728,27 @@ function StatusText({ game, lang, mode }: { game: Game; lang: Lang; mode: Puzzle
   const text = t.status;
   const { puzzle, outcome } = game;
   if (game.status === "intro") return <>{text.intro}</>;
+  if (game.status === "wrong") {
+    return (
+      <>
+        <span className="font-bold">{text.incorrect}</span> {text.tryAgain}
+      </>
+    );
+  }
+  if (game.status === "solved" && outcome && outcome.result === "failed") {
+    // Решено со второй (и дальше) попытки: первая уже записана как ошибка.
+    return (
+      <>
+        <span className="font-bold">{text.correct}</span> {text.solvedOnRetry}{" "}
+        {mode === "srs" ? text.returns(whenText(outcome.next_review_at, lang)) : null}
+      </>
+    );
+  }
   if (game.status === "solved" && outcome) {
     return (
       <>
         <span className="font-bold">{text.correct}</span>
-        {game.retry ? (
-          <> {text.retryNote}</>
-        ) : mode === "rush" ? null : (
+        {mode === "rush" ? null : (
           <>
             {" "}
             {mode === "practice" ? t.practice.note : `${game.hintUsed ? text.withHint : text.wellDone} ${text.showAgain(whenText(outcome.next_review_at, lang))}`}
@@ -657,9 +767,7 @@ function StatusText({ game, lang, mode }: { game: Game; lang: Lang; mode: Puzzle
             {text.correctMove} <span className="font-bold">{san}</span> {text.correctMoveAfter}{" "}
           </>
         ) : null}
-        {game.retry
-          ? text.retryNote
-          : mode === "srs"
+        {mode === "srs"
           ? text.returns(whenText(outcome.next_review_at, lang))
           : mode === "practice"
             ? puzzle.lichess_id

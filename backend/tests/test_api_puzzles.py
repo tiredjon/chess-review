@@ -356,33 +356,6 @@ async def test_give_up(client: AsyncClient, puzzle_ids: dict[str, uuid.UUID]) ->
     assert (result["result"], result["expected_uci"]) == ("failed", "c7a8")
 
 
-async def test_retry_after_failure_writes_nothing(
-    client: AsyncClient, db: Database, puzzle_ids: dict[str, uuid.UUID]
-) -> None:
-    mate = puzzle_ids["mate"]
-    failed = await attempt(client, mate, moves_uci=["a1a7"])
-    async with db.sessionmaker() as session:
-        before = await session.get(Puzzle, mate)
-        assert before is not None
-        state = (before.attempts, False, before.box)
-
-    wrong = await attempt(client, mate, moves_uci=["a1a6"], retry=True)
-    right = await attempt(client, mate, moves_uci=["a1a8"], retry=True)
-
-    assert (wrong["result"], wrong["expected_uci"]) == ("failed", "a1a8")
-    assert (right["result"], right["solution_uci"]) == ("solved", ["a1a8"])
-    # Расписание прежнее, серии и рейтинга в ответе нет — повтор не засчитывается.
-    assert right["box"] == failed["box"]
-    assert right["next_review_at"] == failed["next_review_at"]
-    assert (right["streak"], right["puzzle_rating"], right["rating_delta"]) == (None, None, None)
-    async with db.sessionmaker() as session:
-        after = await session.get(Puzzle, mate)
-        attempts = await session.scalar(select(func.count()).select_from(PuzzleAttempt))
-        assert after is not None
-        assert (after.attempts, after.solved, after.box) == state
-    assert attempts == 1
-
-
 async def test_streak_counts_since_last_failure(
     client: AsyncClient, puzzle_ids: dict[str, uuid.UUID]
 ) -> None:

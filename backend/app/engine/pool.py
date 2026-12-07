@@ -2,7 +2,7 @@
 
 import asyncio
 import contextlib
-from collections.abc import Callable, Collection
+from collections.abc import AsyncIterator, Callable, Collection
 from dataclasses import dataclass
 from types import TracebackType
 from typing import Self
@@ -118,38 +118,61 @@ class EnginePool:
 
         `exclude` — ходы, которые движок не рассматривает (поиск альтернатив).
         """
+        async with self.session() as engine:
+            return await engine.analyse(board, depth=depth, multipv=multipv, exclude=exclude)
+
+    @contextlib.asynccontextmanager
+    async def session(self) -> AsyncIterator["PinnedEngine"]:
+        """Один процесс пула на серию анализов подряд.
+
+        Хэш-таблица Stockfish между вызовами не сбрасывается: если позиции идут подряд
+        по партии, следующая уже наполовину посчитана в предыдущей (главная линия
+        хода N проходит через позицию после хода N), и та же глубина достигается
+        заметно быстрее.
+        """
         if not self._started:
             raise RuntimeError("EnginePool не запущен")
+        pinned = PinnedEngine(self, await self._slots.get())
+        try:
+            yield pinned
+        finally:
+            self._slots.put_nowait(pinned.engine)
+
+    async def _analyse_on(
+        self,
+        pinned: "PinnedEngine",
+        board: chess.Board,
+        *,
+        depth: int,
+        multipv: int,
+        exclude: Collection[chess.Move],
+    ) -> PositionEval:
         limit = chess.engine.Limit(depth=depth)
         root_moves = (
             [move for move in board.legal_moves if move not in exclude] if exclude else None
         )
-        engine = await self._slots.get()
-        try:
-            for attempt in range(self.retries + 1):
-                try:
-                    if engine is None:
-                        engine = await self._spawn()
-                    infos = await asyncio.wait_for(
-                        engine.protocol.analyse(
-                            board, limit, multipv=multipv, root_moves=root_moves
-                        ),
-                        self.timeout,
-                    )
-                    return _to_position_eval(infos, depth)
-                except (TimeoutError, chess.engine.EngineError, OSError) as exc:
-                    log.warning(
-                        "engine.failed",
-                        attempt=attempt,
-                        error=type(exc).__name__,
-                        fen=board.fen(),
-                    )
-                    if engine is not None:
-                        await self._stop(engine)
-                        engine = None
-            raise EngineError(f"движок не справился с позицией {board.fen()}")
-        finally:
-            self._slots.put_nowait(engine)
+        for attempt in range(self.retries + 1):
+            try:
+                if pinned.engine is None:
+                    pinned.engine = await self._spawn()
+                infos = await asyncio.wait_for(
+                    pinned.engine.protocol.analyse(
+                        board, limit, multipv=multipv, root_moves=root_moves
+                    ),
+                    self.timeout,
+                )
+                return _to_position_eval(infos, depth)
+            except (TimeoutError, chess.engine.EngineError, OSError) as exc:
+                log.warning(
+                    "engine.failed",
+                    attempt=attempt,
+                    error=type(exc).__name__,
+                    fen=board.fen(),
+                )
+                if pinned.engine is not None:
+                    await self._stop(pinned.engine)
+                    pinned.engine = None
+        raise EngineError(f"движок не справился с позицией {board.fen()}")
 
     async def _spawn(self) -> _Engine:
         transport, protocol = await chess.engine.popen_uci(self.path)
@@ -186,6 +209,26 @@ def _to_position_eval(infos: list[chess.engine.InfoDict], depth: int) -> Positio
         lines=lines,
         depth=min((info.get("depth", depth) for info in infos), default=depth),
     )
+
+
+class PinnedEngine:
+    """Процесс пула, взятый `EnginePool.session()`; упавший перезапускается на месте."""
+
+    def __init__(self, pool: EnginePool, engine: _Engine | None) -> None:
+        self._pool = pool
+        self.engine = engine
+
+    async def analyse(
+        self,
+        board: chess.Board,
+        *,
+        depth: int,
+        multipv: int,
+        exclude: Collection[chess.Move] = (),
+    ) -> PositionEval:
+        return await self._pool._analyse_on(
+            self, board, depth=depth, multipv=multipv, exclude=exclude
+        )
 
 
 class LazyEnginePool:

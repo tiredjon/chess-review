@@ -85,7 +85,9 @@ class Settings(BaseSettings):
     # Таймаут анализа одной позиции; после него процесс перезапускается.
     engine_timeout_s: float = Field(default=60.0, gt=0)
     analysis_depth: int = Field(default=18, ge=1, le=40)
-    analysis_multipv: int = Field(default=3, ge=1, le=5)
+    # Разбору нужны две линии: вторая — для `great` (насколько лучший ход единственный).
+    # Третья нигде не используется, а поиск альтернатив с ней почти вдвое дороже.
+    analysis_multipv: int = Field(default=2, ge=1, le=5)
     # Партий одновременно в одном воркере (они делят пул движков).
     worker_max_jobs: int = Field(default=2, ge=1)
     # Анализ дольше этого считается зависшим и помечается failed.
