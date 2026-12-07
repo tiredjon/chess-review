@@ -157,6 +157,7 @@ async def _counts(
     ).where(Puzzle.user_id == user.id, *_filter_conditions(filters))
     row = (await session.execute(stmt)).one()
     lib_filters = _library_filters(filters)
+    rating = await library.user_rating(session, user)
     return PuzzleCounts(
         due=row.due,
         new=row.new,
@@ -164,7 +165,7 @@ async def _counts(
         streak=await _streak(session, user.id),
         next_review_at=row.next,
         library=0 if lib_filters is None else await library.library_count(session, lib_filters),
-        puzzle_rating=user.puzzle_rating,
+        puzzle_rating=rating,
     )
 
 
@@ -202,12 +203,13 @@ async def next_puzzle(  # noqa: PLR0917
     now = _now()
     filters = PuzzleFilters(theme=theme, phase=phase, eco=eco, origin=origin)
     puzzle = await _choose(session, user, mode, filters, exclude, now)
-    if puzzle is not None:
-        await session.commit()
     counts = await _counts(session, user, now, filters)
+    # Пазл библиотеки скопирован пользователю, стартовый рейтинг записан.
+    await session.commit()
     if puzzle is None:
         return PuzzleNextOut(puzzle=None, counts=counts)
-    return PuzzleNextOut(puzzle=await _puzzle_out(session, puzzle), counts=counts)
+    rating = counts.puzzle_rating or library.START_RATING
+    return PuzzleNextOut(puzzle=await _puzzle_out(session, puzzle, rating), counts=counts)
 
 
 async def _own(  # noqa: PLR0917
@@ -289,7 +291,36 @@ async def _choose(  # noqa: PLR0917
     return found
 
 
-async def _puzzle_out(session: AsyncSession, puzzle: Puzzle) -> PuzzleOut:
+def _game_elo(game: Game | None) -> int | None:
+    """Рейтинг пользователя в партии (его цвет — `user_color`)."""
+    if game is None or game.user_color is None:
+        return None
+    return game.white_elo if game.user_color == Color.WHITE else game.black_elo
+
+
+def _player_moves(puzzle: Puzzle) -> int:
+    return (len(puzzle.solution_uci) + 1) // 2
+
+
+async def _difficulty(session: AsyncSession, puzzle: Puzzle, fallback: int) -> int:
+    """Рейтинг пазла: у библиотеки — Lichess, у своего — оценка `library.own_puzzle_rating`."""
+    item_rating, game = (
+        await session.execute(
+            select(LibraryPuzzle.rating, Game)
+            .select_from(Puzzle)
+            .outerjoin(LibraryPuzzle, LibraryPuzzle.id == Puzzle.library_id)
+            .outerjoin(Move, Move.id == Puzzle.move_id)
+            .outerjoin(Analysis, Analysis.id == Move.analysis_id)
+            .outerjoin(Game, Game.id == Analysis.game_id)
+            .where(Puzzle.id == puzzle.id)
+        )
+    ).one()
+    if item_rating is not None:
+        return item_rating
+    return library.own_puzzle_rating(_game_elo(game), _player_moves(puzzle), fallback)
+
+
+async def _puzzle_out(session: AsyncSession, puzzle: Puzzle, user_rating: int) -> PuzzleOut:
     prev = aliased(Move)
     move, game, prev_move, item = (
         await session.execute(
@@ -331,7 +362,7 @@ async def _puzzle_out(session: AsyncSession, puzzle: Puzzle) -> PuzzleOut:
         fen=puzzle.fen,
         color=Color.WHITE if board.turn == chess.WHITE else Color.BLACK,
         themes=puzzle.themes,
-        player_moves=(len(puzzle.solution_uci) + 1) // 2,
+        player_moves=_player_moves(puzzle),
         hints=[uci[:2] for uci in puzzle.solution_uci[::2]],
         box=puzzle.box,
         attempts=puzzle.attempts,
@@ -339,7 +370,11 @@ async def _puzzle_out(session: AsyncSession, puzzle: Puzzle) -> PuzzleOut:
         last_move=last_move,
         source=source,
         lichess_id=None if item is None else item.id,
-        rating=None if item is None else item.rating,
+        rating=(
+            library.own_puzzle_rating(_game_elo(game), _player_moves(puzzle), user_rating)
+            if item is None
+            else item.rating
+        ),
     )
 
 
@@ -463,21 +498,19 @@ async def attempt_puzzle(
         review = schedule(0, solved=False, hint_used=False, now=now)
         puzzle.box = review.box
         puzzle.next_review_at = review.next_review_at
+    # Рейтинг меняет первая попытка пазла вне забега (повтор уже знакомого — нет): решено
+    # без подсказки — победа над пазлом его рейтинга, иначе поражение.
     rating_before: int | None = None
-    if puzzle.library_id is not None and puzzle.attempts == 0 and body.mode != RUSH:
-        puzzle_rating = await session.scalar(
-            select(LibraryPuzzle.rating).where(LibraryPuzzle.id == puzzle.library_id)
+    if puzzle.attempts == 0 and body.mode != RUSH:
+        current = await library.user_rating(session, user)
+        rating_before = current
+        user.puzzle_rating = library.rated(
+            current,
+            user.puzzle_rated,
+            await _difficulty(session, puzzle, current),
+            solved=solved and not body.hint_used,
         )
-        if puzzle_rating is not None:
-            current = await library.user_rating(session, user)
-            rating_before = current
-            user.puzzle_rating = library.rated(
-                current,
-                user.puzzle_rated,
-                puzzle_rating,
-                solved=solved and not body.hint_used,
-            )
-            user.puzzle_rated += 1
+        user.puzzle_rated += 1
     puzzle.attempts += 1
     puzzle.solved = solved
     puzzle.last_attempt_at = now

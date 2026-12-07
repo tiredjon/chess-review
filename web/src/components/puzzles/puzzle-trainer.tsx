@@ -559,14 +559,15 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
                 <p className="text-xs font-semibold text-muted">
                   {mode === "practice"
                     ? counts.library > 0 && filters.origin !== "mine"
-                      ? [t.puzzles.library.progress(shown), counts.puzzle_rating !== null && t.puzzles.filters.rating(counts.puzzle_rating)]
-                          .filter(Boolean)
-                          .join(" · ")
+                      ? t.puzzles.library.progress(shown)
                       : t.puzzles.practice.progress(shown, counts.total)
                     : t.puzzles.counts(counts.due, counts.new, counts.total)}
                 </p>
               )}
             </div>
+          )}
+          {!hud && counts?.puzzle_rating != null && (
+            <RatingPill value={counts.puzzle_rating} delta={finished ? (game.outcome?.rating_delta ?? null) : null} />
           )}
           {mode === "srs" && <Streak value={counts?.streak ?? 0} />}
           <button
@@ -585,7 +586,7 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
         </header>
 
         <div key={puzzle.id} className="cc-slide-in flex flex-1 flex-col gap-4 p-4">
-          <TurnBanner color={puzzle.color} status={game.status} />
+          <TurnBanner color={puzzle.color} status={game.status} rating={isRush ? null : puzzle.rating} />
           <CoachBubble>
             <StatusText game={game} lang={lang} mode={mode} />
           </CoachBubble>
@@ -614,26 +615,15 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
           )}
 
           {puzzle.source && !isRush && <SourceLink source={puzzle.source} color={puzzle.color} lang={lang} />}
-          {puzzle.lichess_id && puzzle.rating !== null && !isRush && (
-            <div className="flex flex-col gap-1 text-sm">
-              {finished && game.outcome?.rating_delta != null && game.outcome.puzzle_rating !== null && (
-                <p className="font-semibold text-soft">
-                  {t.puzzles.library.rating(game.outcome.puzzle_rating)}{" "}
-                  <span className={game.outcome.rating_delta >= 0 ? "font-bold text-green" : "font-bold text-danger"}>
-                    ({game.outcome.rating_delta >= 0 ? "+" : "−"}
-                    {Math.abs(game.outcome.rating_delta)})
-                  </span>
-                </p>
-              )}
-              <a
-                href={`https://lichess.org/training/${puzzle.lichess_id}`}
-                target="_blank"
-                rel="noreferrer"
-                className="self-start font-semibold text-muted hover:text-ink hover:underline"
-              >
-                {t.puzzles.library.link(puzzle.rating)} ↗
-              </a>
-            </div>
+          {puzzle.lichess_id && !isRush && (
+            <a
+              href={`https://lichess.org/training/${puzzle.lichess_id}`}
+              target="_blank"
+              rel="noreferrer"
+              className="self-start text-sm font-semibold text-muted hover:text-ink hover:underline"
+            >
+              {t.puzzles.library.link} ↗
+            </a>
           )}
 
           {/* На телефоне действия липнут к низу экрана, как навигация в разборе. */}
@@ -693,8 +683,8 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
   );
 }
 
-function TurnBanner({ color, status }: { color: Color; status: Status }) {
-  const { banner } = useI18n().t.puzzles;
+function TurnBanner({ color, status, rating }: { color: Color; status: Status; rating: number | null }) {
+  const { banner, difficulty } = useI18n().t.puzzles;
   const text =
     status === "solved" ? banner.solved : status === "failed" ? banner.failed : status === "wrong" ? banner.wrong : banner[color];
   const missed = status === "failed" || status === "wrong";
@@ -704,7 +694,27 @@ function TurnBanner({ color, status }: { color: Color; status: Status }) {
     <div className={`flex items-center gap-2 rounded-lg px-4 py-3 text-lg font-extrabold ${tone}`}>
       {status === "solved" && <ClassBadge value="best" size={24} title={false} />}
       {missed && <ClassBadge value="blunder" size={24} title={false} />}
-      {text}
+      <span className="flex-1">{text}</span>
+      {rating !== null && <span className="text-sm font-bold opacity-70">{difficulty(rating)}</span>}
+    </div>
+  );
+}
+
+/** Рейтинг в пазлах; после первой попытки пазла — на сколько изменился. */
+function RatingPill({ value, delta }: { value: number; delta: number | null }) {
+  const { t } = useI18n();
+  return (
+    <div title={t.puzzles.ratingTitle} className="flex flex-col items-end leading-tight">
+      <span className="text-[11px] font-bold uppercase tracking-wide text-muted">{t.puzzles.ratingLabel}</span>
+      <span className="flex items-baseline gap-1.5 text-xl font-extrabold tabular-nums">
+        {value}
+        {delta !== null && delta !== 0 && (
+          <span key={value} className={`cc-slide-in text-sm font-bold ${delta > 0 ? "text-green" : "text-danger"}`}>
+            {delta > 0 ? "+" : "−"}
+            {Math.abs(delta)}
+          </span>
+        )}
+      </span>
     </div>
   );
 }

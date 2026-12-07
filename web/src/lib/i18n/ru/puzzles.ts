@@ -10,12 +10,15 @@ export const puzzles = {
   library: {
     task: (total: number) =>
       `Найдите лучший ход${total > 1 ? ` — решение в ${total} ${ruPlural(total, "ход", "хода", "ходов")}` : ""}.`,
-    // «Задача Lichess · рейтинг 1650» — ссылка на задачу на lichess.org.
-    link: (rating: number) => `Задача Lichess · рейтинг ${rating}`,
-    rating: (rating: number) => `Ваш рейтинг в пазлах: ${rating}`,
+    // Ссылка на задачу на lichess.org.
+    link: "Задача на Lichess",
     progress: (n: number) => `Пазл ${n}`,
     failedNote: "Пазл вернётся на повторение.",
   },
+  ratingLabel: "Рейтинг",
+  ratingTitle: "Рейтинг в пазлах: растёт за решённые с первой попытки без подсказки, падает за ошибки — тем сильнее, чем легче пазл. Повтор уже решавшегося пазла рейтинг не меняет.",
+  // Сложность пазла: у Lichess — его рейтинг, у своего — примерная, по рейтингу в той партии.
+  difficulty: (rating: number) => `≈${rating}`,
   counts: (due: number, fresh: number, total: number) => `повторить ${due} · новых ${fresh} · всего ${total}`,
   soundOn: "Включить звук (M)",
   soundOff: "Выключить звук (M)",
@@ -81,12 +84,12 @@ export const puzzles = {
     all: "Все",
     allOpenings: "Все дебюты",
     reset: "Сбросить фильтры",
+    more: (n: number) => `Ещё ${n}`,
     active: "Фильтры",
     loadError: "Не удалось загрузить темы",
     themeTitle: (total: number, due: number, solved: number) => `Своих ${total}, пора повторить ${due}, решено ${solved}`,
     origin: "Откуда",
     origins: { mine: "Мои ошибки", lichess: "Lichess" } as Record<"mine" | "lichess", string>,
-    rating: (rating: number) => `рейтинг ${rating}`,
   },
   practice: {
     progress: (n: number, total: number) => `Пазл ${n} из ${total}`,

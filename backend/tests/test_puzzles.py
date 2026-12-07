@@ -365,3 +365,15 @@ def test_mate_score_lines_parse() -> None:
 
     assert parsed[0].score == Mate(1)
     assert parsed[0].pv == (chess.Move.from_uci("a1a8"),)
+
+
+def test_own_puzzle_rating() -> None:
+    from app.puzzles.library import own_puzzle_rating  # noqa: PLC0415
+
+    # От рейтинга в партии; каждый ход решения сверх первого — +100.
+    assert own_puzzle_rating(1400, 1, 1800) == 1400
+    assert own_puzzle_rating(1400, 3, 1800) == 1600
+    # Рейтинга партии нет — от запасного; границы библиотеки.
+    assert own_puzzle_rating(None, 1, 1800) == 1800
+    assert own_puzzle_rating(300, 1, 1500) == 600
+    assert own_puzzle_rating(2900, 2, 1500) == 2800
