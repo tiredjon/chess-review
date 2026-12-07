@@ -124,3 +124,30 @@ async def test_start_fails_for_missing_binary() -> None:
 def test_pool_size_must_be_positive() -> None:
     with pytest.raises(ValueError, match="size"):
         EnginePool("stockfish", 0)
+
+
+async def test_session_pins_one_process(pool: EnginePool) -> None:
+    async with pool.session() as engine:
+        first = engine.engine
+        await engine.analyse(chess.Board(), depth=6, multipv=1)
+        result = await engine.analyse(MATE_IN_ONE, depth=6, multipv=1)
+        assert engine.engine is first
+        # Второй процесс свободен, пока первый закреплён за сессией.
+        other = await pool.analyse(chess.Board(), depth=6, multipv=1)
+
+    assert result.score == Mate(1)
+    assert other.best_move is not None
+    assert pool._slots.qsize() == 2
+
+
+async def test_session_restarts_crashed_engine(stockfish_path: str) -> None:
+    async with EnginePool(stockfish_path, 1, hash_mb=16) as pool:
+        (pid,) = pool.pids
+        async with pool.session() as engine:
+            os.kill(pid, signal.SIGKILL)
+            await asyncio.sleep(0.1)
+            result = await engine.analyse(MATE_IN_ONE, depth=6, multipv=1)
+
+        assert result.score == Mate(1)
+        assert pool.pids != [pid]
+        assert await pool.analyse(MATE_IN_ONE, depth=6, multipv=1) == result

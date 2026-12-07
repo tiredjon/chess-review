@@ -1,6 +1,7 @@
 """Analyzer на фейковом движке: кэш, финальные позиции, поиск альтернатив."""
 
-from collections.abc import Collection
+import contextlib
+from collections.abc import AsyncIterator, Collection
 
 import chess
 import pytest
@@ -140,3 +141,69 @@ async def test_analyse_game_validates_lengths(engine: FakeEngine) -> None:
         await Analyzer(engine).analyse_game(
             [chess.Board()], [chess.Move.null()], depth=1, multipv=1
         )
+
+
+class FakePool:
+    """Пул из `size` фейковых движков с `session()`, как у `EnginePool`."""
+
+    def __init__(self, size: int) -> None:
+        self.size = size
+        self.engines = [FakeEngine() for _ in range(size)]
+        self._free = list(self.engines)
+        self.sessions: list[tuple[int, list[str]]] = []
+
+    async def analyse(
+        self,
+        board: chess.Board,
+        *,
+        depth: int,
+        multipv: int,
+        exclude: Collection[chess.Move] = (),
+    ) -> PositionEval:
+        raise AssertionError("analyse_game должен работать через session()")
+
+    @contextlib.asynccontextmanager
+    async def session(self) -> AsyncIterator[FakeEngine]:
+        engine = self._free.pop()
+        before = len(engine.calls)
+        try:
+            yield engine
+        finally:
+            fens = [fen for fen, _, _ in engine.calls[before:]]
+            self.sessions.append((self.engines.index(engine), fens))
+            self._free.append(engine)
+
+
+async def test_analyse_game_gives_each_engine_contiguous_positions() -> None:
+    board = chess.Board()
+    moves = []
+    for _ in range(18):  # каждый ход — лучший по фейку: везде нужен поиск альтернатив
+        moves.append(best_of(board))
+        board.push(moves[-1])
+    positions = replay(chess.Board(), moves)
+    pool = FakePool(2)
+
+    evals = await Analyzer(pool).analyse_game(positions, moves, depth=5, multipv=3)
+
+    assert len(evals) == len(positions)
+    # Номера уникальных позиций в порядке появления в партии.
+    order = {key: index for index, key in enumerate(dict.fromkeys(map(fen_key, positions)))}
+    chunks = sorted(
+        [order[fen_key(chess.Board(fen))] for fen in dict.fromkeys(fens)]
+        for _, fens in pool.sessions
+    )
+    # 2 процесса × 2 куска: каждый кусок — подряд идущие позиции, куски покрывают партию.
+    assert len(chunks) == 4
+    assert all(c == list(range(c[0], c[0] + len(c))) for c in chunks)
+    assert [i for c in chunks for i in c] == list(range(len(order)))
+    # Альтернативы (поиск без лучшего хода) — тем же процессом, сразу после основного.
+    searches = [
+        (call, previous)
+        for engine in pool.engines
+        for call, previous in zip(engine.calls[1:], engine.calls, strict=False)
+        if call[2]
+    ]
+    assert len(searches) == len(order)
+    for (fen, multipv, _), (previous_fen, _, _) in searches:
+        assert multipv == 2
+        assert fen == previous_fen
