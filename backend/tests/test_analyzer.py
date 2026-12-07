@@ -207,3 +207,17 @@ async def test_analyse_game_gives_each_engine_contiguous_positions() -> None:
     for (fen, multipv, _), (previous_fen, _, _) in searches:
         assert multipv == 2
         assert fen == previous_fen
+
+
+async def test_analyse_game_skips_alternatives_for_obvious_capture(engine: FakeEngine) -> None:
+    # Rxa2 — лучший ход по фейку (первый по UCI) и выигрыш незащищённого ферзя:
+    # `great` ему не поставят, поэтому вторая линия не ищется.
+    board = chess.Board("4k3/8/8/8/8/8/q7/R3K3 w - - 0 1")
+    capture = chess.Move.from_uci("a1a2")
+    assert best_of(board) == capture
+    moves = [capture]
+
+    evals = await Analyzer(engine).analyse_game(replay(board, moves), moves, depth=5, multipv=2)
+
+    assert len(evals[0].lines) == 1
+    assert all(not exclude for _, _, exclude in engine.calls)
