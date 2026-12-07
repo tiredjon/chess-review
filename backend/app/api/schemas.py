@@ -727,6 +727,9 @@ class AttemptIn(BaseModel):
     gave_up: bool = False
     # `srs` меняет коробку и дату повторения; `practice` / `rush` только пишут попытку.
     mode: PuzzleMode = "srs"
+    # «Попробовать ещё раз» после ошибки: ходы проверяются, но попытка не записывается —
+    # ни коробка, ни рейтинг, ни счётчики не меняются.
+    retry: bool = False
 
 
 class AttemptOut(BaseModel):

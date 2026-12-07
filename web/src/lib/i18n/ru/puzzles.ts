@@ -25,6 +25,7 @@ export const puzzles = {
   loading: "Загружаю…",
   next: "Следующий пазл",
   replay: "Показать решение с начала",
+  retry: "Попробовать ещё раз",
   hint: "Подсказка",
   giveUp: "Решение",
   banner: {
@@ -44,6 +45,7 @@ export const puzzles = {
     correctMove: "Верный ход —",
     correctMoveAfter: "(зелёная стрелка).",
     returns: (when: string) => `Пазл вернётся ${when}.`,
+    retryNote: "Повторная попытка не идёт в расписание повторений и рейтинг.",
     checking: "Проверяю ход…",
     keepGoing: (move: number, total: number) => `Верно, продолжайте! Ход ${move} из ${total}.`,
     task: (total: number) =>

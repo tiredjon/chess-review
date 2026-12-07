@@ -445,6 +445,19 @@ async def attempt_puzzle(
     if check.result == "continue":
         await session.rollback()
         return AttemptOut(result="continue", reply_uci=check.reply)
+    if body.retry:
+        # Повтор после ошибки: только итог и решение, без записи попытки. Ответ собирается
+        # до отката: после него поля пазла сброшены.
+        out = AttemptOut(
+            result=check.result,
+            expected_uci=check.expected,
+            solution_uci=puzzle.solution_uci,
+            solution_san=_san_line(puzzle.fen, puzzle.solution_uci),
+            box=puzzle.box,
+            next_review_at=puzzle.next_review_at,
+        )
+        await session.rollback()
+        return out
 
     now = _now()
     solved = check.result == "solved"

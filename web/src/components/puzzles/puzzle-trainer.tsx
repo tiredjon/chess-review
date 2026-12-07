@@ -57,6 +57,8 @@ type Game = {
   arrow: string | null;
   /** Индекс хода в решении, на котором игрок ошибся или сдался. */
   failedAt: number | null;
+  /** Повторная попытка после ошибки: сервер проверяет ходы, но ничего не записывает. */
+  retry: boolean;
 };
 
 // Ошибка запроса: текст API (уже на языке интерфейса) или ключ запасного текста — его подставляет
@@ -83,6 +85,29 @@ function startGame(puzzle: Puzzle): Game {
     outcome: null,
     arrow: null,
     failedAt: null,
+    retry: false,
+  };
+}
+
+/** «Попробовать ещё раз»: позиция перед ошибкой (или перед «Показать решение»), без стрелки
+ * верного хода; первая попытка уже записана, эта — нет. */
+function retryGame(game: Game): Game {
+  const moves = game.moves.slice(0, game.failedAt ?? 0);
+  let fen = game.puzzle.fen;
+  for (const uci of moves) fen = applyUci(fen, uci) ?? fen;
+  return {
+    ...game,
+    status: "playing",
+    fen,
+    moves,
+    lastMove: moves.at(-1) ?? game.puzzle.last_move?.uci ?? null,
+    badge: null,
+    selected: null,
+    hintShown: false,
+    outcome: null,
+    arrow: null,
+    failedAt: null,
+    retry: true,
   };
 }
 
@@ -242,7 +267,13 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
   const submit = useCallback(
     (current: Game, moves: string[], extra: { gave_up?: boolean } = {}) => {
       api
-        .attemptPuzzle(current.puzzle.id, { moves_uci: moves, hint_used: current.hintUsed, mode, ...extra })
+        .attemptPuzzle(current.puzzle.id, {
+          moves_uci: moves,
+          hint_used: current.hintUsed,
+          mode,
+          ...(current.retry ? { retry: true } : {}),
+          ...extra,
+        })
         .then((result) => {
           if (result.result === "continue" && result.reply_uci) {
             const reply = result.reply_uci;
@@ -308,7 +339,7 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
         })
         .catch((err) => {
           setError({ message: apiMessage(err), fallback: "checkError" });
-          setGame((prev) => (prev ? startGame(prev.puzzle) : prev));
+          setGame((prev) => (prev ? (prev.retry ? retryGame({ ...prev, failedAt: prev.moves.length - 1 }) : startGame(prev.puzzle)) : prev));
         });
     },
     [finish, isRush, later, load, mode, playSolution],
@@ -358,6 +389,11 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
     [game, tryMove],
   );
 
+  const retry = useCallback(() => {
+    clearTimers();
+    setGame((prev) => (prev && prev.status === "failed" ? retryGame(prev) : prev));
+  }, [clearTimers]);
+
   const showHint = () => setGame((prev) => (prev && prev.status === "playing" ? { ...prev, hintShown: true, hintUsed: true } : prev));
 
   const giveUp = () => {
@@ -372,11 +408,12 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
     function onKey(event: KeyboardEvent) {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === "m" || event.key === "M" || event.key === "ь" || event.key === "Ь") toggleMuted();
+      if (!isRush && game?.status === "failed" && ["r", "R", "к", "К"].includes(event.key)) retry();
       if (!isRush && (event.key === "n" || event.key === "ArrowRight") && (game?.status === "solved" || game?.status === "failed")) load();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [game?.status, isRush, load]);
+  }, [game?.status, isRush, load, retry]);
 
   if (loading && !game) return <PuzzleSkeleton />;
   if (!game) {
@@ -525,7 +562,12 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
               </Button>
             ) : finished ? (
               <>
-                <Button size="lg" onClick={load} disabled={loading}>
+                {game.status === "failed" && (
+                  <Button size="lg" onClick={retry}>
+                    {t.puzzles.retry}
+                  </Button>
+                )}
+                <Button size="lg" variant={game.status === "failed" ? "raised" : undefined} onClick={load} disabled={loading}>
                   {loading ? t.puzzles.loading : t.puzzles.next}
                 </Button>
                 {game.status === "failed" && game.outcome?.solution_uci && (
@@ -594,7 +636,9 @@ function StatusText({ game, lang, mode }: { game: Game; lang: Lang; mode: Puzzle
     return (
       <>
         <span className="font-bold">{text.correct}</span>
-        {mode === "rush" ? null : (
+        {game.retry ? (
+          <> {text.retryNote}</>
+        ) : mode === "rush" ? null : (
           <>
             {" "}
             {mode === "practice" ? t.practice.note : `${game.hintUsed ? text.withHint : text.wellDone} ${text.showAgain(whenText(outcome.next_review_at, lang))}`}
@@ -613,7 +657,9 @@ function StatusText({ game, lang, mode }: { game: Game; lang: Lang; mode: Puzzle
             {text.correctMove} <span className="font-bold">{san}</span> {text.correctMoveAfter}{" "}
           </>
         ) : null}
-        {mode === "srs"
+        {game.retry
+          ? text.retryNote
+          : mode === "srs"
           ? text.returns(whenText(outcome.next_review_at, lang))
           : mode === "practice"
             ? puzzle.lichess_id

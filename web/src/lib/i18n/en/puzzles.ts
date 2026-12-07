@@ -22,6 +22,7 @@ export const puzzles: Dict["puzzles"] = {
   loading: "Loading…",
   next: "Next puzzle",
   replay: "Replay solution from the start",
+  retry: "Try again",
   hint: "Hint",
   giveUp: "Solution",
   banner: {
@@ -40,6 +41,7 @@ export const puzzles: Dict["puzzles"] = {
     correctMove: "The correct move is",
     correctMoveAfter: "(green arrow).",
     returns: (when) => `This puzzle will come back ${when}.`,
+    retryNote: "Retries don’t count toward your review schedule or rating.",
     checking: "Checking the move…",
     keepGoing: (move, total) => `Correct, keep going! Move ${move} of ${total}.`,
     task: (total) => `You made a mistake here in the game. Find the best move${total > 1 ? ` — the solution is ${total} moves` : ""}.`,
