@@ -44,6 +44,13 @@ export const common = {
     coach: "Тренер",
     coachLesson: "Урок тренера",
   },
+  // Режим фокуса: только доска.
+  focus: {
+    enter: "Режим фокуса: только доска (F)",
+    exit: "Выйти из режима фокуса (Esc)",
+    enterShort: "Фокус",
+    exitShort: "Выйти",
+  },
   actions: {
     retry: "Повторить",
     save: "Сохранить",

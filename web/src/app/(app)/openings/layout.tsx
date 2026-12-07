@@ -5,7 +5,9 @@ import { OpeningsTabs } from "@/components/openings/openings-tabs";
 export default function OpeningsLayout({ children }: { children: ReactNode }) {
   return (
     <main className="mx-auto flex w-full max-w-[1320px] flex-1 flex-col px-3 py-3 sm:px-5 sm:py-4">
-      <OpeningsTabs />
+      <div className="zen:hidden">
+        <OpeningsTabs />
+      </div>
       {children}
     </main>
   );

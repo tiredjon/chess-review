@@ -39,6 +39,12 @@ export const common: Dict["common"] = {
     coach: "Coach",
     coachLesson: "Coach lesson",
   },
+  focus: {
+    enter: "Focus mode: board only (F)",
+    exit: "Exit focus mode (Esc)",
+    enterShort: "Focus",
+    exitShort: "Exit",
+  },
   actions: {
     retry: "Retry",
     save: "Save",
