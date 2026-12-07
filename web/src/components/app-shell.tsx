@@ -5,7 +5,7 @@ import { HomeLink, NavLinks, UserLinks } from "./nav-links";
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1 border-b border-line bg-sunken px-2 sm:gap-2 sm:px-3 md:h-dvh md:w-[72px] md:flex-col md:gap-1 md:border-r md:border-b-0 md:px-0 md:py-3">
+      <header className="zen:hidden sticky top-0 z-30 flex h-14 shrink-0 items-center gap-1 border-b border-line bg-sunken px-2 sm:gap-2 sm:px-3 md:h-dvh md:w-[72px] md:flex-col md:gap-1 md:border-r md:border-b-0 md:px-0 md:py-3">
         <HomeLink />
         {/* Активный пункт зависит от URL — он известен только при запросе. */}
         <Suspense fallback={<NavLinks pathname={null} />}>

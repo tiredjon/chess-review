@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api";
 import { coursesApi, isBuilding, type CourseDetail, type CourseNode, type CourseTree, type ModelGame } from "@/lib/courses-api";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { trainerApi } from "@/lib/trainer-api";
+import { FocusToggle, useFocusMode } from "../focus-mode";
 import { OpeningBoard } from "../openings/opening-board";
 import { LineSwitcher, OpeningControls, OpeningTree } from "../openings/opening-tree";
 import { indexNodes } from "../openings/types";
@@ -18,6 +19,8 @@ import { buildErrorText, ColorMark, errorText, ProgressBar, rebuildCourse } from
 
 const POLL_MS = 2000;
 const BOARD_WIDTH = { maxWidth: "min(100%, calc(100dvh - 15rem))" };
+// В режиме фокуса над доской ничего, под ней — только стрелки и переключатель линий.
+const FOCUS_BOARD_WIDTH = { maxWidth: "min(100%, calc(100dvh - 9.5rem))" };
 
 /** Страница курса: сборка (опрос) → дерево на доске, идеи, мастера, партии, «Тренировать». */
 export function CourseView({ id, initialNode }: { id: string; initialNode: number | null }) {
@@ -194,6 +197,7 @@ function Explorer({ course, tree, initialNode }: { course: CourseDetail; tree: C
     setGame(null);
   }, []);
   const nav = useOpeningNav(index, currentId, select, { keyboard: game === null });
+  const { on: focus } = useFocusMode();
   const node = index.get(currentId);
 
   // Стрелки: ход ученика — полная, ответы соперника — по доле у мастеров.
@@ -237,30 +241,35 @@ function Explorer({ course, tree, initialNode }: { course: CourseDetail; tree: C
 
   return (
     <div className="flex flex-col gap-3">
-      <CourseHeading
-        course={course}
-        aside={
-          <div className="flex w-full flex-col items-stretch gap-1 sm:w-auto sm:items-end">
-            <div className="grid grid-cols-2 gap-2 sm:flex">
-              <Button onClick={train} disabled={training} className="sm:min-w-44">
-                {training ? l.trainBusy : l.train}
-              </Button>
-              <Link
-                href={`/openings/courses/${course.id}/play?node=${currentId}`}
-                className="inline-flex min-h-10 items-center justify-center rounded-lg bg-raised px-4 text-[15px] font-bold text-soft shadow-[0_3px_0_0_rgba(0,0,0,0.35)] hover:bg-raised-hover hover:text-ink active:translate-y-[2px] active:shadow-none"
-              >
-                {t.courses.play.button}
-              </Link>
-            </div>
-            <p className="text-xs text-muted">{l.trainHint(cards)}</p>
-            <ErrorText>{trainError}</ErrorText>
-          </div>
-        }
-      />
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1 zen:hidden">
+          <CourseHeading
+            course={course}
+            aside={
+              <div className="flex w-full flex-col items-stretch gap-1 sm:w-auto sm:items-end">
+                <div className="grid grid-cols-2 gap-2 sm:flex">
+                  <Button onClick={train} disabled={training} className="sm:min-w-44">
+                    {training ? l.trainBusy : l.train}
+                  </Button>
+                  <Link
+                    href={`/openings/courses/${course.id}/play?node=${currentId}`}
+                    className="inline-flex min-h-10 items-center justify-center rounded-lg bg-raised px-4 text-[15px] font-bold text-soft shadow-[0_3px_0_0_rgba(0,0,0,0.35)] hover:bg-raised-hover hover:text-ink active:translate-y-[2px] active:shadow-none"
+                  >
+                    {t.courses.play.button}
+                  </Link>
+                </div>
+                <p className="text-xs text-muted">{l.trainHint(cards)}</p>
+                <ErrorText>{trainError}</ErrorText>
+              </div>
+            }
+          />
+        </div>
+        <FocusToggle />
+      </div>
 
-      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(340px,460px)] xl:grid-cols-[minmax(0,1fr)_minmax(380px,500px)]">
+      <div className="grid items-start zen:block gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(340px,460px)] xl:grid-cols-[minmax(0,1fr)_minmax(380px,500px)]">
         <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-3">
-          <div className="mx-auto w-full" style={BOARD_WIDTH}>
+          <div className="mx-auto w-full" style={focus ? FOCUS_BOARD_WIDTH : BOARD_WIDTH}>
             {game ? (
               <GameViewer
                 key={game.id}
@@ -274,7 +283,7 @@ function Explorer({ course, tree, initialNode }: { course: CourseDetail; tree: C
                 <OpeningBoard index={index} currentId={currentId} orientation={tree.color} onSelect={select} weights={weights} />
                 <OpeningControls nav={nav} className="mt-2" />
                 <LineSwitcher nav={nav} className="mt-2" />
-                <p className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted">
+                <p className="mt-2 flex flex-wrap items-center justify-center gap-x-4 zen:hidden gap-y-1 text-xs text-muted">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-1 w-5 rounded-full bg-[#96bc4b]" />
                     {l.legend.learner}
@@ -293,7 +302,7 @@ function Explorer({ course, tree, initialNode }: { course: CourseDetail; tree: C
           </div>
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-3 zen:hidden">
           <Panel className="!p-2">
             <OpeningTree
               index={treeIndex}

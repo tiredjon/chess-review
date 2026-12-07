@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Режим фокуса (components/focus-mode.tsx): `zen:hidden` прячет, `zen:…` перестраивает. */
+@custom-variant zen (&:where(html[data-focus] *));
+
 /* Тёмная тёплая тема «клубного зала»: тёмное дерево, светлое дерево доски, зелёные
    объёмные кнопки. Цвета классов ходов — в src/lib/classes.ts. */
 :root {

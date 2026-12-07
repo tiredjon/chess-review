@@ -13,6 +13,7 @@ import { playMove, playSound, preloadSounds, toggleMuted, useSoundMuted } from "
 import type { Color, Puzzle, PuzzleAttempt, PuzzleCounts, PuzzleFilters, PuzzleMode } from "@/lib/types";
 import { Board, type BoardMarks } from "../review/board";
 import { ClassBadge } from "../review/class-badge";
+import { useFocusMode } from "../focus-mode";
 import { CoachBubble } from "../review/summary";
 import { Button, ErrorText } from "../ui";
 import { hasFilters } from "./puzzle-view";
@@ -125,6 +126,7 @@ export function PuzzleSession(props: PuzzleSessionProps) {
 function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
   const { t, lang } = useI18n();
   const isRush = mode === "rush";
+  const { on: focus } = useFocusMode();
   const rushRef = useRef(rush);
   useEffect(() => {
     rushRef.current = rush;
@@ -533,7 +535,7 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
   const soundLabel = muted ? t.puzzles.soundOn : t.puzzles.soundOff;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+    <div className="grid gap-4 zen:flex zen:flex-col zen:items-center zen:gap-3 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
       <div className="mx-auto w-full" style={BOARD_WIDTH}>
         <Board
           fen={game.fen}
@@ -545,8 +547,13 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
         />
       </div>
 
-      <section aria-label={t.puzzles.section} className="flex min-w-0 flex-col rounded-xl bg-panel">
-        <header className="flex items-center gap-3 rounded-t-xl border-b border-line bg-sunken/60 px-4 py-3">
+      {/* В режиме фокуса от панели остаётся только строка кнопок под доской. */}
+      <section
+        aria-label={t.puzzles.section}
+        className="flex min-w-0 flex-col rounded-xl bg-panel zen:w-full zen:bg-transparent"
+        style={focus ? BOARD_WIDTH : undefined}
+      >
+        <header className="flex zen:hidden items-center gap-3 rounded-t-xl border-b border-line bg-sunken/60 px-4 py-3">
           {hud ? (
             <div className="min-w-0 flex-1">{hud}</div>
           ) : (
@@ -585,14 +592,18 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
           </button>
         </header>
 
-        <div key={puzzle.id} className="cc-slide-in flex flex-1 flex-col gap-4 p-4">
-          <TurnBanner color={puzzle.color} status={game.status} rating={isRush ? null : puzzle.rating} />
-          <CoachBubble>
-            <StatusText game={game} lang={lang} mode={mode} />
-          </CoachBubble>
+        <div key={puzzle.id} className="cc-slide-in flex flex-1 flex-col gap-4 p-4 zen:p-0">
+          {!focus && (
+            <>
+              <TurnBanner color={puzzle.color} status={game.status} rating={isRush ? null : puzzle.rating} />
+              <CoachBubble>
+                <StatusText game={game} lang={lang} mode={mode} />
+              </CoachBubble>
+            </>
+          )}
           <ErrorText>{errorText(error, t)}</ErrorText>
 
-          {finished && !isRush && game.outcome?.solution_san && (
+          {finished && !isRush && !focus && game.outcome?.solution_san && (
             <div className="flex flex-col gap-2">
               <p className="text-sm font-semibold text-soft">{t.puzzles.solution}</p>
               <p className="flex flex-wrap gap-x-2 gap-y-1 text-[15px] font-bold">
@@ -614,8 +625,8 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
             </div>
           )}
 
-          {puzzle.source && !isRush && <SourceLink source={puzzle.source} color={puzzle.color} lang={lang} />}
-          {puzzle.lichess_id && !isRush && (
+          {puzzle.source && !isRush && !focus && <SourceLink source={puzzle.source} color={puzzle.color} lang={lang} />}
+          {puzzle.lichess_id && !isRush && !focus && (
             <a
               href={`https://lichess.org/training/${puzzle.lichess_id}`}
               target="_blank"
@@ -627,7 +638,7 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
           )}
 
           {/* На телефоне действия липнут к низу экрана, как навигация в разборе. */}
-          <div className="sticky bottom-0 -mx-4 -mb-4 mt-auto flex flex-col gap-2 rounded-b-xl border-t border-line bg-panel p-4 lg:static lg:mx-0 lg:mb-0 lg:border-0 lg:p-0 lg:pt-2">
+          <div className="sticky bottom-0 -mx-4 -mb-4 mt-auto flex flex-col gap-2 rounded-b-xl border-t border-line bg-panel p-4 lg:static lg:mx-0 lg:mb-0 lg:border-0 lg:p-0 lg:pt-2 zen:static zen:m-0 zen:flex-row zen:flex-wrap zen:border-0 zen:bg-transparent zen:p-0 zen:[&_button]:flex-1">
             {isRush ? (
               <Button variant="raised" onClick={giveUp} disabled={game.status !== "playing"}>
                 {t.puzzles.rush.skip}
@@ -637,7 +648,7 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
                 <Button size="lg" onClick={() => retry()}>
                   {t.puzzles.retry}
                 </Button>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2 zen:contents">
                   <Button variant="raised" onClick={() => retry(true)} disabled={!puzzle.hints[playerMove]}>
                     {t.puzzles.hint}
                   </Button>
@@ -667,7 +678,7 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
                 )}
               </>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2 zen:contents">
                 <Button variant="raised" onClick={showHint} disabled={game.status !== "playing" || game.hintShown}>
                   {t.puzzles.hint}
                 </Button>
