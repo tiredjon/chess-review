@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Chessboard, type Arrow, type SquareRenderer } from "react-chessboard";
 import type { ClassKey } from "@/lib/classes";
 import type { Color } from "@/lib/types";
@@ -29,6 +29,25 @@ type BoardProps = {
   onSquareClick?: (square: string) => void;
 };
 
+// Пометки пользователя, как на Chess.com: правая кнопка — клетка, протяжка правой — стрелка.
+// Цвет зависит от зажатой клавиши; клик левой кнопкой или новая позиция их стирают.
+const MARK_COLORS = {
+  default: { arrow: "#ffaa00", square: "#eb6150" },
+  shift: { arrow: "#9fcf3f", square: "#acce59" },
+  alt: { arrow: "#48c1f9", square: "#52b0dc" },
+  ctrl: { arrow: "#eb6150", square: "#ffaa00" },
+} as const;
+
+type Modifiers = { altKey: boolean; shiftKey: boolean; ctrlKey: boolean; metaKey: boolean };
+
+/** Тот же порядок клавиш, что у react-chessboard для стрелок: Option, Shift, Control/⌘. */
+function markColor(m: Modifiers): keyof typeof MARK_COLORS {
+  if (m.altKey) return "alt";
+  if (m.shiftKey) return "shift";
+  if (m.ctrlKey || m.metaKey) return "ctrl";
+  return "default";
+}
+
 // Фигура едет ~200 мс; подсветка, стрелки и значок появляются, когда она доехала
 // (задержки — в globals.css, классы cc-*).
 const MOVE_MS = 200;
@@ -36,6 +55,28 @@ const MOVE_MS = 200;
 export function Board({ fen, orientation, marks, interactive = false, onMove, onSquareClick }: BoardProps) {
   const theme = useBoardTheme();
   const { badge, highlights, key } = marks;
+
+  // Закрашенные пользователем клетки: клетка → цвет. Новая позиция — чистая доска.
+  const [userSquares, setUserSquares] = useState<Record<string, string>>({});
+  const [userSquaresFen, setUserSquaresFen] = useState(fen);
+  if (userSquaresFen !== fen) {
+    setUserSquaresFen(fen);
+    setUserSquares({});
+  }
+  // Клавиши, зажатые при последнем правом клике (contextmenu приходит без них в onSquareRightClick).
+  const modifiers = useRef<Modifiers>({ altKey: false, shiftKey: false, ctrlKey: false, metaKey: false });
+  const rememberModifiers = useCallback((e: MouseEvent) => {
+    modifiers.current = { altKey: e.altKey, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey };
+  }, []);
+  const toggleSquare = useCallback((square: string) => {
+    const color = MARK_COLORS[markColor(modifiers.current)].square;
+    setUserSquares((prev) => {
+      const next = { ...prev };
+      if (next[square] === color) delete next[square];
+      else next[square] = color;
+      return next;
+    });
+  }, []);
 
   // Стрелки — после того как фигура доехала (новые стрелки затем проявляются по CSS).
   const [arrowsKey, setArrowsKey] = useState<string | null>(null);
@@ -69,6 +110,13 @@ export function Board({ fen, orientation, marks, interactive = false, onMove, on
             style={{ background: highlights[square] }}
           />
         )}
+        {userSquares[square] && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{ background: userSquares[square], opacity: 0.8 }}
+          />
+        )}
         <div style={{ position: "relative", width: "100%", height: "100%" }}>{children}</div>
         {badge?.square === square && (
           <span
@@ -82,11 +130,11 @@ export function Board({ fen, orientation, marks, interactive = false, onMove, on
         )}
       </div>
     ),
-    [badge, highlights, key],
+    [badge, highlights, key, userSquares],
   );
 
   return (
-    <div className="cc-board">
+    <div className="cc-board" onContextMenuCapture={rememberModifiers} onMouseDownCapture={rememberModifiers}>
       <Chessboard
         options={{
           ...theme,
@@ -98,13 +146,19 @@ export function Board({ fen, orientation, marks, interactive = false, onMove, on
           allowDragging: interactive,
           // Клик по фигуре — выбор (ход кликами), а не перетаскивание на ту же клетку.
           dragActivationDistance: 4,
-          allowDrawingArrows: false,
+          allowDrawingArrows: true,
           animationDurationInMs: MOVE_MS,
           arrowOptions: {
-            colors: { default: "#96bc4b", shift: "#6f98c2", ctrl: "#f59a4c", alt: "#e8402e", meta: "#1fb5a0" },
-            color: "#96bc4b",
-            secondaryColor: "#6f98c2",
-            tertiaryColor: "#f59a4c",
+            colors: {
+              default: MARK_COLORS.default.arrow,
+              shift: MARK_COLORS.shift.arrow,
+              alt: MARK_COLORS.alt.arrow,
+              ctrl: MARK_COLORS.ctrl.arrow,
+              meta: MARK_COLORS.ctrl.arrow,
+            },
+            color: MARK_COLORS.default.arrow,
+            secondaryColor: MARK_COLORS.shift.arrow,
+            tertiaryColor: MARK_COLORS.ctrl.arrow,
             arrowLengthReducerDenominator: 8,
             sameTargetArrowLengthReducerDenominator: 4,
             arrowWidthDenominator: 5,
@@ -117,6 +171,10 @@ export function Board({ fen, orientation, marks, interactive = false, onMove, on
           onPieceDrop: ({ sourceSquare, targetSquare }) =>
             targetSquare !== null && targetSquare !== sourceSquare && onMove !== undefined && onMove(sourceSquare, targetSquare),
           onSquareClick: onSquareClick ? ({ square }) => onSquareClick(square) : undefined,
+          onSquareRightClick: ({ square }) => toggleSquare(square),
+          onSquareMouseDown: (_, e) => {
+            if (e.button === 0) setUserSquares({});
+          },
         }}
       />
     </div>
