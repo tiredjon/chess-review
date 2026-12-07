@@ -7,6 +7,7 @@
 """
 
 import os
+import uuid
 
 from sqlalchemy import select, text
 from sqlalchemy.engine import make_url
@@ -78,6 +79,15 @@ async def ensure_schema(session: AsyncSession) -> None:
     for statement in DDL:
         await session.execute(text(statement))
     await session.commit()
+
+
+async def service_user_id(session: AsyncSession) -> uuid.UUID:
+    """Id служебного пользователя без чтения строки целиком: схема БД эталонов может отставать
+    от моделей (новые колонки `users`), а сборке нужен только id."""
+    user_id = await session.scalar(select(User.id).where(User.email == SERVICE_EMAIL))
+    if user_id is None:
+        return (await service_user(session)).id
+    return user_id
 
 
 async def service_user(session: AsyncSession) -> User:
