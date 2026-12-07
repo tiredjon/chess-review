@@ -6,10 +6,19 @@ MultiPV=1. Альтернативные линии нужны только дл�
 лучший ход, отдельным поиском без этого хода добираются ещё `multipv − 1` линий.
 Итог эквивалентен MultiPV=`multipv`, но стоит ~1× на каждую доп. линию и только там,
 где она нужна.
+
+Партия делится на сплошные куски подряд идущих позиций; кусок целиком считает один
+процесс движка (`EnginePool.session`), а куски идут параллельно. Хэш движка между
+соседними позициями не пропадает: главная линия хода N проходит через позицию после
+хода N, и та же глубина достигается быстрее (на партии ~20–30% узлов меньше, чем при
+раздаче позиций по процессам вразнобой).
 """
 
 import asyncio
+import contextlib
+import math
 from collections.abc import Callable, Collection, Sequence
+from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
 import chess
@@ -32,6 +41,12 @@ class PositionEngine(Protocol):
 
 ProgressCallback = Callable[[int, int], None]
 
+# Кусков на процесс пула: больше одного, чтобы процесс, раньше закончивший лёгкий кусок
+# (дебют, часто из кэша), взял следующий, а не простаивал, пока другие досчитывают.
+CHUNKS_PER_ENGINE = 2
+# Параллельность, если движок не говорит свою (`size` у `EnginePool`).
+DEFAULT_PARALLELISM = 4
+
 
 class Analyzer:
     def __init__(self, engine: PositionEngine, cache: EvalCache | None = None) -> None:
@@ -51,6 +66,17 @@ class Analyzer:
         Полный набор из `multipv` линий считается, только если среди `played`
         есть лучший ход движка; иначе возвращается одна линия.
         """
+        return await self._analyse(self.engine, board, depth=depth, multipv=multipv, played=played)
+
+    async def _analyse(
+        self,
+        engine: PositionEngine,
+        board: chess.Board,
+        *,
+        depth: int,
+        multipv: int,
+        played: Collection[chess.Move] = (),
+    ) -> PositionEval:
         terminal = terminal_eval(board)
         if terminal is not None:
             return terminal
@@ -62,14 +88,15 @@ class Analyzer:
 
         base = await self._cached(key, depth, 1)
         if base is None:
-            base = await self.engine.analyse(board, depth=depth, multipv=1)
+            base = await engine.analyse(board, depth=depth, multipv=1)
             await self._store(key, depth, 1, base)
 
         best = base.best_move
         if multipv <= 1 or best is None or best not in played or board.legal_moves.count() < 2:
             return base
 
-        alternatives = await self.engine.analyse(
+        # Тем же процессом: позиция только что посчитана и лежит в его хэше.
+        alternatives = await engine.analyse(
             board, depth=depth, multipv=multipv - 1, exclude=(best,)
         )
         full = PositionEval(
@@ -89,13 +116,15 @@ class Analyzer:
     ) -> list[PositionEval]:
         """Оценки всех позиций партии (`positions` — на одну больше, чем `moves`).
 
-        Позиции анализируются параллельно (параллелизм ограничен пулом), повторы
-        по ключу кэша — один раз. `on_progress(done, total)` — после каждой позиции.
+        Куски подряд идущих позиций считаются параллельно, каждый — одним процессом
+        движка; повторы по ключу кэша — один раз. `on_progress(done, total)` — после
+        каждой позиции.
         """
         if len(positions) != len(moves) + 1:
             raise ValueError("позиций должно быть на одну больше, чем ходов")
 
         results: list[PositionEval | None] = [terminal_eval(board) for board in positions]
+        # Уникальные позиции — в порядке первого появления в партии.
         unique: dict[str, tuple[chess.Board, set[chess.Move]]] = {}
         for index, board in enumerate(positions):
             if results[index] is not None:
@@ -103,18 +132,44 @@ class Analyzer:
             _, played = unique.setdefault(fen_key(board), (board, set()))
             if index < len(moves):
                 played.add(moves[index])
-        total, done = len(unique), 0
+        items = list(unique.values())
+        total, done = len(items), 0
+        evals: list[PositionEval | None] = [None] * total
 
-        async def run(board: chess.Board, played: set[chess.Move]) -> PositionEval:
+        # `EnginePool.session()` закрепляет процесс за куском; без него — сам движок.
+        sessions: Callable[[], AbstractAsyncContextManager[PositionEngine]] | None = getattr(
+            self.engine, "session", None
+        )
+        parallelism: int = getattr(self.engine, "size", DEFAULT_PARALLELISM)
+        chunk = max(1, math.ceil(total / (parallelism * CHUNKS_PER_ENGINE)))
+        pending = list(range(0, total, chunk))
+        pending.reverse()  # pop() отдаёт куски от начала партии
+
+        def open_session() -> AbstractAsyncContextManager[PositionEngine]:
+            if sessions is None:
+                return contextlib.nullcontext(self.engine)
+            return sessions()
+
+        async def worker() -> None:
             nonlocal done
-            result = await self.analyse(board, depth=depth, multipv=multipv, played=played)
-            done += 1
-            if on_progress is not None:
-                on_progress(done, total)
-            return result
+            while pending:
+                start = pending.pop()
+                # Процесс берётся на кусок, а не на всю партию: партии в воркере делят пул.
+                async with open_session() as engine:
+                    for index in range(start, min(start + chunk, total)):
+                        board, played = items[index]
+                        evals[index] = await self._analyse(
+                            engine, board, depth=depth, multipv=multipv, played=played
+                        )
+                        done += 1
+                        if on_progress is not None:
+                            on_progress(done, total)
 
-        evals = await asyncio.gather(*(run(board, played) for board, played in unique.values()))
-        by_key = dict(zip(unique, evals, strict=True))
+        await asyncio.gather(*(worker() for _ in range(min(parallelism, len(pending)))))
+        by_key: dict[str, PositionEval] = {}
+        for key, value in zip(unique, evals, strict=True):
+            assert value is not None
+            by_key[key] = value
         return [
             result if result is not None else by_key[fen_key(board)]
             for board, result in zip(positions, results, strict=True)
