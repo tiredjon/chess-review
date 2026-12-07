@@ -5,13 +5,13 @@ MultiPV=1. Альтернативные линии нужны только дл�
 Поэтому каждая позиция анализируется с MultiPV=1, а если в партии из неё сыгран
 лучший ход, отдельным поиском без этого хода добираются ещё `multipv − 1` линий.
 Итог эквивалентен MultiPV=`multipv`, но стоит ~1× на каждую доп. линию и только там,
-где она нужна.
+где она нужна. Очевидному ходу (взятие в ответ, выгодное взятие — `is_obvious`)
+`great` не ставится никогда, поэтому для него альтернативы не ищутся вовсе.
 
 Партия делится на сплошные куски подряд идущих позиций; кусок целиком считает один
-процесс движка (`EnginePool.session`), а куски идут параллельно. Хэш движка между
-соседними позициями не пропадает: главная линия хода N проходит через позицию после
-хода N, и та же глубина достигается быстрее (на партии ~20–30% узлов меньше, чем при
-раздаче позиций по процессам вразнобой).
+процесс движка (`EnginePool.session`), а куски идут параллельно. Альтернативы
+считаются тем же процессом сразу после основного поиска, а повторный анализ партии
+даёт те же оценки.
 """
 
 import asyncio
@@ -24,6 +24,7 @@ from typing import Protocol
 import chess
 
 from app.engine.cache import EvalCache, fen_key
+from app.review.classify import is_obvious
 from app.review.evaluate import terminal_eval
 from app.review.types import PositionEval
 
@@ -130,7 +131,14 @@ class Analyzer:
             if results[index] is not None:
                 continue
             _, played = unique.setdefault(fen_key(board), (board, set()))
-            if index < len(moves):
+            # Очевидный ход не бывает `great`: альтернативы к нему не нужны. Проверка —
+            # как в `classify_game` (позиция и ход соперника перед этим ходом).
+            if index < len(moves) and not is_obvious(
+                board,
+                moves[index],
+                positions[index - 1] if index > 0 else None,
+                moves[index - 1] if index > 0 else None,
+            ):
                 played.add(moves[index])
         items = list(unique.values())
         total, done = len(items), 0
