@@ -27,9 +27,12 @@ export const puzzles = {
   replay: "Показать решение с начала",
   hint: "Подсказка",
   giveUp: "Решение",
+  retry: "Ещё раз",
+  showSolution: "Показать решение",
   banner: {
     solved: "Решено",
     failed: "Не решено",
+    wrong: "Неверно",
     white: "Ход белых",
     black: "Ход чёрных",
   },
@@ -40,6 +43,8 @@ export const puzzles = {
     wellDone: "Отличная работа.",
     showAgain: (when: string) => `Снова покажем ${when}.`,
     incorrect: "Не то.",
+    tryAgain: "Попробуйте ещё раз. Не видите ход — возьмите подсказку: подсветится фигура, которой нужно ходить.",
+    solvedOnRetry: "Решено со второй попытки — в зачёт не идёт.",
     // «Верный ход — <b>Kf3</b> (зелёная стрелка).»
     correctMove: "Верный ход —",
     correctMoveAfter: "(зелёная стрелка).",
