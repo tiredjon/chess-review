@@ -141,6 +141,7 @@ export function PlayScreen() {
         <div className="flex flex-col gap-3 p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
           <TrainerLink href="/play/middlegames" piece="wN" title={t.middlegames.playLink.title} text={t.middlegames.playLink.text} />
           <TrainerLink href="/play/endgames" piece="wR" title={t.endgames.playLink.title} text={t.endgames.playLink.text} />
+          <TrainerLink href="/play/tamerlane" piece="wK" title={t.tamerlane.link.title} text={t.tamerlane.link.text} />
           <TimePicker value={setup.time} onChange={(time) => updateSetup({ ...setup, time })} />
           <h2 className="text-sm font-bold text-soft">{t.play.setup.bot}</h2>
           <BotPicker value={setup.elo} onChange={(elo) => updateSetup({ ...setup, elo })} />

@@ -15,5 +15,6 @@ import { insights } from "./insights";
 import { endgames } from "./endgames";
 import { middlegames } from "./middlegames";
 import { coach } from "./coach";
+import { tamerlane } from "./tamerlane";
 
-export const en: Dict = { common, errors, auth, home, review, puzzles, stats, openings, repertoire, courses, trainer, play, insights, endgames, middlegames, coach };
+export const en: Dict = { common, errors, auth, home, review, puzzles, stats, openings, repertoire, courses, trainer, play, insights, endgames, middlegames, coach, tamerlane };
