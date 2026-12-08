@@ -20,7 +20,7 @@ import { buildErrorText, ColorMark, errorText, ProgressBar, rebuildCourse } from
 const POLL_MS = 2000;
 const BOARD_WIDTH = { maxWidth: "min(100%, calc(100dvh - 15rem))" };
 // В режиме фокуса над доской ничего, под ней — только стрелки и переключатель линий.
-const FOCUS_BOARD_WIDTH = { maxWidth: "min(100%, calc(100dvh - 9.5rem))" };
+const FOCUS_BOARD_WIDTH = { maxWidth: "min(calc(100vw - 1.5rem), calc(100dvh - 8.5rem))" };
 
 /** Страница курса: сборка (опрос) → дерево на доске, идеи, мастера, партии, «Тренировать». */
 export function CourseView({ id, initialNode }: { id: string; initialNode: number | null }) {
@@ -267,8 +267,8 @@ function Explorer({ course, tree, initialNode }: { course: CourseDetail; tree: C
         <FocusToggle />
       </div>
 
-      <div className="grid items-start zen:block gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(340px,460px)] xl:grid-cols-[minmax(0,1fr)_minmax(380px,500px)]">
-        <div className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-3">
+      <div className="grid items-start gap-3 zen:fixed zen:inset-0 zen:z-30 zen:flex zen:items-center zen:justify-center zen:overflow-auto zen:bg-page lg:grid-cols-[minmax(0,1fr)_minmax(340px,460px)] xl:grid-cols-[minmax(0,1fr)_minmax(380px,500px)]">
+        <div className="flex w-full min-w-0 flex-col gap-3 lg:sticky lg:top-3 zen:static">
           <div className="mx-auto w-full" style={focus ? FOCUS_BOARD_WIDTH : BOARD_WIDTH}>
             {game ? (
               <GameViewer
