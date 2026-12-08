@@ -31,6 +31,7 @@ const RUSH_NEXT_FAILED_MS = 1700;
 const MAX_EXCLUDE = 100;
 // Высоту над доской (вкладки, фильтры экрана `/puzzles`) родитель задаёт переменной `--puzzle-chrome`,
 // чтобы доска с панелью по-прежнему помещалась на экране; не уже 22rem (больше ширины телефона: там решает 100%).
+const FOCUS_WIDTH = { maxWidth: "min(calc(100vw - 1.5rem), calc(100dvh - 7rem))" };
 const BOARD_WIDTH = { maxWidth: "min(100%, max(22rem, calc(100dvh - var(--puzzle-chrome, 6rem))))" };
 
 const LAST_MOVE = "rgba(247, 214, 92, 0.6)";
@@ -535,8 +536,8 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
   const soundLabel = muted ? t.puzzles.soundOn : t.puzzles.soundOff;
 
   return (
-    <div className="grid gap-4 zen:flex zen:flex-col zen:items-center zen:gap-3 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
-      <div className="mx-auto w-full" style={BOARD_WIDTH}>
+    <div className="grid gap-4 zen:fixed zen:inset-0 zen:z-30 zen:flex zen:flex-col zen:items-center zen:justify-center zen:gap-3 zen:overflow-auto zen:bg-page zen:px-3 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="mx-auto w-full" style={focus ? FOCUS_WIDTH : BOARD_WIDTH}>
         <Board
           fen={game.fen}
           orientation={puzzle.color}
@@ -551,7 +552,7 @@ function Trainer({ mode, filters, rush, hud }: PuzzleSessionProps) {
       <section
         aria-label={t.puzzles.section}
         className="flex min-w-0 flex-col rounded-xl bg-panel zen:w-full zen:bg-transparent"
-        style={focus ? BOARD_WIDTH : undefined}
+        style={focus ? FOCUS_WIDTH : undefined}
       >
         <header className="flex zen:hidden items-center gap-3 rounded-t-xl border-b border-line bg-sunken/60 px-4 py-3">
           {hud ? (
