@@ -150,7 +150,12 @@ async def analyze_game(
 ) -> AnalysisOut:
     """Ставит анализ в очередь. Если серверный анализ той же глубины уже в очереди, идёт
     или готов — возвращает его (200), новый не создаётся."""
-    depth = body.depth if body is not None and body.depth is not None else settings.analysis_depth
+    preset_depth, multipv = settings.analysis_preset(
+        body.mode if body is not None and body.mode is not None else "balanced"
+    )
+    depth = body.depth if body is not None and body.depth is not None else preset_depth
+    if body is not None and body.depth is not None and body.mode is None:
+        multipv = settings.analysis_multipv
     # Блокировка партии: двойной клик не создаст два анализа.
     game = await _owned_game(session, user, game_id, lock=True)
     existing = await session.scalar(
@@ -158,6 +163,7 @@ async def analyze_game(
         .where(
             Analysis.game_id == game.id,
             Analysis.depth == depth,
+            Analysis.multipv == multipv,
             Analysis.status != AnalysisStatus.FAILED,
             # Анализ из браузера (другая сеть движка) не заменяет серверный.
             Analysis.runner == AnalysisRunner.SERVER,
@@ -175,7 +181,7 @@ async def analyze_game(
 
     # Лимит — только на новый анализ: открыть уже идущий или готовый можно всегда.
     await limiter.hit("analyze")
-    analysis = Analysis(game_id=game.id, depth=depth, status=AnalysisStatus.QUEUED)
+    analysis = Analysis(game_id=game.id, depth=depth, multipv=multipv, status=AnalysisStatus.QUEUED)
     session.add(analysis)
     await session.commit()
     try:

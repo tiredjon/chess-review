@@ -339,6 +339,10 @@ async def test_engine_config(client: AsyncClient, settings: Settings) -> None:
     assert body == {
         "analysis_depth": settings.analysis_depth,
         "analysis_multipv": settings.analysis_multipv,
+        "presets": {
+            mode: dict(zip(("depth", "multipv"), settings.analysis_preset(mode), strict=True))
+            for mode in ("fast", "balanced", "max")
+        },
         "browser_min_depth": settings.browser_min_depth,
         "explore_depth": settings.explore_depth,
     }

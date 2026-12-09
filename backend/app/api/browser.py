@@ -93,6 +93,7 @@ async def save_browser_analysis(
     analysis = Analysis(
         game_id=game.id,
         depth=body.depth,
+        multipv=body.multipv,
         status=AnalysisStatus.RUNNING,
         runner=AnalysisRunner.BROWSER,
         engine_version=body.engine,

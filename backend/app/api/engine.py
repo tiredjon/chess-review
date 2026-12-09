@@ -17,6 +17,7 @@ from app.api.deps import CurrentUser, DatabaseDep, SettingsDep
 from app.api.errors import ApiError, ErrorCode
 from app.api.ratelimit import limit_user
 from app.api.schemas import (
+    AnalysisPresetOut,
     ClassifyIn,
     ClassifyOut,
     EngineConfigOut,
@@ -54,6 +55,11 @@ async def engine_config(settings: SettingsDep, user: CurrentUser) -> EngineConfi
     return EngineConfigOut(
         analysis_depth=settings.analysis_depth,
         analysis_multipv=settings.analysis_multipv,
+        presets={
+            mode: AnalysisPresetOut(depth=depth, multipv=multipv)
+            for mode in ("fast", "balanced", "max")
+            for depth, multipv in [settings.analysis_preset(mode)]
+        },
         browser_min_depth=settings.browser_min_depth,
         explore_depth=settings.explore_depth,
     )

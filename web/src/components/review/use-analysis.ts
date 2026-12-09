@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { pliesFromPgn } from "@/lib/chess";
 import { analyseGame, answerProbes, gamePositions } from "@/lib/engine/analyse";
-import type { EngineSource } from "@/lib/engine/preference";
+import type { AnalysisMode, EngineSource } from "@/lib/engine/preference";
 import { EngineLoadError, StockfishPool } from "@/lib/engine/stockfish";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import type { AnalysisOut, JobStatus, ProgressEvent } from "@/lib/types";
@@ -110,11 +110,11 @@ export function useAnalysis(game: { id: string; pgn: string }, initial: Analysis
     };
   }, [trackedId, onDone]);
 
-  const startServer = useCallback(async () => {
+  const startServer = useCallback(async (mode: AnalysisMode) => {
     setStarting(true);
     setStartError(null);
     try {
-      const analysis = await api.analyze(gameId);
+      const analysis = await api.analyze(gameId, mode);
       setState(fromAnalysis(analysis));
       if (analysis.status === "done") onDone();
     } catch (err) {
@@ -124,7 +124,7 @@ export function useAnalysis(game: { id: string; pgn: string }, initial: Analysis
     }
   }, [gameId, onDone, t]);
 
-  const startBrowser = useCallback(async () => {
+  const startBrowser = useCallback(async (mode: AnalysisMode) => {
     if (browserRun.current) return;
     const controller = new AbortController();
     browserRun.current = controller;
@@ -136,7 +136,8 @@ export function useAnalysis(game: { id: string; pgn: string }, initial: Analysis
     try {
       const config = await api.engineConfig();
       const { plies, startFen } = pliesFromPgn(game.pgn);
-      const options = { depth: config.analysis_depth, multipv: config.analysis_multipv, signal };
+      const { depth, multipv } = config.presets[mode];
+      const options = { depth, multipv, signal };
       pool = await StockfishPool.create();
       setStarting(false);
       const running = { id: BROWSER_RUN, runner: "browser", status: "running", error: null, error_code: null } as const;
@@ -146,7 +147,8 @@ export function useAnalysis(game: { id: string; pgn: string }, initial: Analysis
         onProgress: (done, total) => setState({ ...running, done, total }),
       });
       const saved = await api.saveBrowserAnalysis(gameId, {
-        depth: config.analysis_depth,
+        depth,
+        multipv,
         engine: pool.name,
         positions,
       });
@@ -181,7 +183,8 @@ export function useAnalysis(game: { id: string; pgn: string }, initial: Analysis
   }, [game.pgn, gameId, onDone, state, t]);
 
   const start = useCallback(
-    (source: EngineSource) => (source === "browser" ? startBrowser() : startServer()),
+    (source: EngineSource, mode: AnalysisMode) =>
+      source === "browser" ? startBrowser(mode) : startServer(mode),
     [startBrowser, startServer],
   );
   const cancel = useCallback(() => browserRun.current?.abort(), []);

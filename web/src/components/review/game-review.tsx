@@ -15,7 +15,7 @@ import {
   playerName,
   SOURCE_NAMES,
 } from "@/lib/format";
-import { useAnalysisSource, type EngineSource } from "@/lib/engine/preference";
+import { ANALYSIS_MODES, useAnalysisMode, useAnalysisSource, type AnalysisMode, type EngineSource } from "@/lib/engine/preference";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import type { Color, GameDetail } from "@/lib/types";
 import { PlayerAvatar } from "../player-avatar";
@@ -81,15 +81,16 @@ function LoadedGame({
   const router = useRouter();
   const { state, start, cancel, starting, startError } = useAnalysis(game, game.analysis, onAnalysisDone);
   const [source, setSource] = useAnalysisSource();
+  const [mode, setMode] = useAnalysisMode();
 
   // `?analyze=1` (из списков и после вставки PGN): запустить анализ один раз и убрать параметр.
   const autoStarted = useRef(false);
   useEffect(() => {
     if (!autoAnalyze || autoStarted.current) return;
     autoStarted.current = true;
-    if (!game.analysis || game.analysis.status === "failed") void start(source);
+    if (!game.analysis || game.analysis.status === "failed") void start(source, mode);
     router.replace(`/games/${game.id}`, { scroll: false });
-  }, [autoAnalyze, game.analysis, game.id, router, source, start]);
+  }, [autoAnalyze, game.analysis, game.id, router, source, mode, start]);
 
   const analysis = game.analysis?.status === "done" ? game.analysis : null;
   const { plies, startFen } = useMemo(
@@ -123,7 +124,9 @@ function LoadedGame({
             error={startError}
             source={source}
             onSource={setSource}
-            onStart={() => void start(source)}
+            mode={mode}
+            onMode={setMode}
+            onStart={() => void start(source, mode)}
             onCancel={cancel}
           />
         }
@@ -194,6 +197,8 @@ function AnalysisStatus({
   error,
   source,
   onSource,
+  mode,
+  onMode,
   onStart,
   onCancel,
 }: {
@@ -202,6 +207,8 @@ function AnalysisStatus({
   error: string | null;
   source: EngineSource;
   onSource: (source: EngineSource) => void;
+  mode: AnalysisMode;
+  onMode: (mode: AnalysisMode) => void;
   onStart: () => void;
   onCancel: () => void;
 }) {
@@ -266,6 +273,28 @@ function AnalysisStatus({
         <p className="text-xs font-semibold text-muted">
           {source === "browser" ? t.review.runnerBrowserHint : t.review.runnerServerHint}
         </p>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-xs font-bold uppercase tracking-wide text-muted">{t.review.modeLabel}</span>
+        <div
+          role="radiogroup"
+          aria-label={t.review.modeLabel}
+          className="grid grid-cols-3 rounded-lg bg-sunken p-0.5 text-xs font-bold"
+        >
+          {ANALYSIS_MODES.map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={mode === m}
+              onClick={() => onMode(m)}
+              className={`rounded-md px-2 py-1.5 ${mode === m ? "bg-raised-hover text-ink" : "text-muted hover:text-soft"}`}
+            >
+              {t.review.modes[m]}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs font-semibold text-muted">{t.review.modeHints[mode]}</p>
       </div>
       <Button size="lg" onClick={onStart} disabled={starting}>
         {starting ? t.review.starting : failed ? t.review.restart : t.review.start}

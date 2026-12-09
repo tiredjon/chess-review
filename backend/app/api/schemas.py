@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field
 
+from app.core.config import AnalysisMode
 from app.db.accuracy import pick_accuracy
 from app.db.models import AnalysisRunner, AnalysisStatus, Color, GameSource, ImportStatus
 from app.review.clock import TimeControl, clock_before, parse_time_control, time_flags
@@ -94,7 +95,10 @@ class StreamTokenOut(BaseModel):
 
 
 class AnalyzeIn(BaseModel):
-    # None — глубина из настроек (ANALYSIS_DEPTH).
+    # Режим анализа: быстрый / оптимальный / максимальная точность (глубина и MultiPV из
+    # настроек). None — оптимальный.
+    mode: AnalysisMode | None = None
+    # Явная глубина перекрывает глубину режима.
     depth: int | None = Field(default=None, ge=1, le=30)
 
 
@@ -113,6 +117,7 @@ class AnalysisSummary(ORMModel):
     id: uuid.UUID
     status: AnalysisStatus
     depth: int
+    multipv: int = 2
     # Где считались оценки: воркер или Stockfish WASM в браузере (сессия 11).
     runner: AnalysisRunner = AnalysisRunner.SERVER
     # Точность по формуле Lichess.
@@ -854,6 +859,7 @@ class BrowserAnalysisIn(BaseModel):
     без ходов (мат, пат)."""
 
     depth: int = Field(ge=1, le=40)
+    multipv: int = Field(default=2, ge=1, le=5)
     # Например «Stockfish 19 lite (WASM)».
     engine: str = Field(min_length=1, max_length=64)
     positions: list[ExternalEvalIn | None] = Field(min_length=1, max_length=2000)
@@ -888,9 +894,16 @@ class BrowserPuzzlesOut(BaseModel):
     puzzles: int
 
 
+class AnalysisPresetOut(BaseModel):
+    depth: int
+    multipv: int
+
+
 class EngineConfigOut(BaseModel):
     analysis_depth: int
     analysis_multipv: int
+    # Режимы анализа: fast / balanced / max.
+    presets: dict[AnalysisMode, AnalysisPresetOut]
     # Меньшая глубина анализа из браузера не принимается.
     browser_min_depth: int
     explore_depth: int

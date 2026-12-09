@@ -12,6 +12,8 @@ from sqlalchemy.engine import make_url
 
 from app.core.rates import Rate
 
+AnalysisMode = Literal["fast", "balanced", "max"]
+
 
 class LLMProviderName(StrEnum):
     NONE = "none"
@@ -88,6 +90,12 @@ class Settings(BaseSettings):
     # Разбору нужны две линии: вторая — для `great` (насколько лучший ход единственный).
     # Третья нигде не используется, а поиск альтернатив с ней почти вдвое дороже.
     analysis_multipv: int = Field(default=2, ge=1, le=5)
+    # Режимы анализа, которые выбирает пользователь: «быстрый» и «максимальная точность»
+    # (средний — `analysis_depth` / `analysis_multipv`). Три линии нужны, чтобы жертвы
+    # и единственные ходы оценивались надёжнее, но поиск альтернатив стоит заметно дороже.
+    analysis_depth_fast: int = Field(default=12, ge=1, le=40)
+    analysis_depth_max: int = Field(default=24, ge=1, le=40)
+    analysis_multipv_max: int = Field(default=3, ge=1, le=5)
     # Партий одновременно в одном воркере (они делят пул движков).
     worker_max_jobs: int = Field(default=2, ge=1)
     # Анализ дольше этого считается зависшим и помечается failed.
@@ -210,6 +218,14 @@ class Settings(BaseSettings):
         if problems:
             raise ValueError("Небезопасная конфигурация для APP_ENV=prod: " + "; ".join(problems))
         return self
+
+    def analysis_preset(self, mode: AnalysisMode) -> tuple[int, int]:
+        """(глубина, MultiPV) режима анализа."""
+        if mode == "fast":
+            return self.analysis_depth_fast, min(2, self.analysis_multipv)
+        if mode == "max":
+            return self.analysis_depth_max, self.analysis_multipv_max
+        return self.analysis_depth, self.analysis_multipv
 
     @property
     def jwt_key(self) -> str:

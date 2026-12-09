@@ -97,6 +97,24 @@ async def test_analyze_enqueues_job_once(
     assert listed["analysis"]["status"] == "queued"
 
 
+async def test_analyze_modes(client: AsyncClient, game_id: str, settings: Settings) -> None:
+    """Режим задаёт глубину и MultiPV; разные режимы — разные анализы."""
+    fast = await client.post(f"/api/v1/games/{game_id}/analyze", json={"mode": "fast"})
+    maximum = await client.post(f"/api/v1/games/{game_id}/analyze", json={"mode": "max"})
+    assert fast.status_code == maximum.status_code == 202
+    assert (fast.json()["depth"], fast.json()["multipv"]) == settings.analysis_preset("fast")
+    assert (maximum.json()["depth"], maximum.json()["multipv"]) == (
+        settings.analysis_depth_max,
+        settings.analysis_multipv_max,
+    )
+    assert fast.json()["id"] != maximum.json()["id"]
+    again = await client.post(f"/api/v1/games/{game_id}/analyze", json={"mode": "max"})
+    assert again.status_code == 200
+    assert again.json()["id"] == maximum.json()["id"]
+    bad = await client.post(f"/api/v1/games/{game_id}/analyze", json={"mode": "turbo"})
+    assert bad.status_code == 422
+
+
 async def test_analyze_validates_input(client: AsyncClient, game_id: str) -> None:
     bad_depth = await client.post(f"/api/v1/games/{game_id}/analyze", json={"depth": 0})
     missing = await client.post(f"/api/v1/games/{uuid.uuid4()}/analyze", json={})

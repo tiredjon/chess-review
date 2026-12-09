@@ -427,9 +427,13 @@ export type StreamToken = { token: string; expires_in: number };
 
 // --- Движок (сессия 11): анализ в браузере, режим исследования ---
 
+export type AnalysisPreset = { depth: number; multipv: number };
+
 export type EngineConfig = {
   analysis_depth: number;
   analysis_multipv: number;
+  /** Режимы анализа: fast / balanced / max. */
+  presets: Record<"fast" | "balanced" | "max", AnalysisPreset>;
   browser_min_depth: number;
   explore_depth: number;
 };

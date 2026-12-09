@@ -166,7 +166,8 @@ export const api = {
     return request<GamePage>(`/games${qs ? `?${qs}` : ""}`);
   },
   game: (id: string) => request<GameDetail>(`/games/${id}`),
-  analyze: (id: string) => post<AnalysisOut>(`/games/${id}/analyze`),
+  analyze: (id: string, mode?: "fast" | "balanced" | "max") =>
+    post<AnalysisOut>(`/games/${id}/analyze`, mode ? { mode } : undefined),
   analysis: (id: string) => request<AnalysisOut>(`/analyses/${id}`),
   /** URL SSE-потока: EventSource не умеет заголовки, поэтому — с коротким токеном в query. */
   analysisEventsUrl: async (id: string) => {
@@ -176,7 +177,7 @@ export const api = {
 
   engineConfig: () => request<EngineConfig>("/engine/config"),
   /** Оценки позиций из браузерного движка → разбор на сервере (`lib/engine/analyse.ts`). */
-  saveBrowserAnalysis: (id: string, body: { depth: number; engine: string; positions: (ExternalEval | null)[] }) =>
+  saveBrowserAnalysis: (id: string, body: { depth: number; multipv: number; engine: string; positions: (ExternalEval | null)[] }) =>
     post<BrowserAnalysisOut>(`/games/${id}/browser-analysis`, body),
   saveBrowserPuzzles: (analysisId: string, probes: { fen: string; move: string; eval: ExternalEval }[]) =>
     post<{ puzzles: number }>(`/analyses/${analysisId}/browser-puzzles`, { probes }),

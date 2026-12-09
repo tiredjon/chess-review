@@ -44,7 +44,6 @@ async def enqueue_analysis(arq: Any, analysis_id: uuid.UUID) -> None:
 
 async def analyze_game(ctx: dict[str, Any], analysis_id: str) -> str:
     """Задача ARQ. В `ctx`: settings, db, redis, engine (пул движков), engine_version."""
-    settings: Settings = ctx["settings"]
     db: Database = ctx["db"]
     redis: Redis = ctx["redis"]
     engine: PositionEngine = ctx["engine"]
@@ -67,7 +66,7 @@ async def analyze_game(ctx: dict[str, Any], analysis_id: str) -> str:
         analysis.error = None
         analysis.error_code = None
         analysis.engine_version = ctx["engine_version"]
-        pgn, depth = analysis.game.pgn, analysis.depth
+        pgn, depth, multipv = analysis.game.pgn, analysis.depth, analysis.multipv
         await session.commit()
 
     log_.info("analysis.started", depth=depth)
@@ -80,7 +79,7 @@ async def analyze_game(ctx: dict[str, Any], analysis_id: str) -> str:
             game.board(),
             list(game.mainline_moves()),
             depth=depth,
-            multipv=settings.analysis_multipv,
+            multipv=multipv,
             on_progress=reporter,
         )
         await reporter.flush()

@@ -167,6 +167,8 @@ class Analysis(Base):
         server_default=AnalysisStatus.QUEUED.value,
     )
     depth: Mapped[int]
+    # Сколько линий считал движок (3 — режим «максимальная точность»).
+    multipv: Mapped[int] = mapped_column(default=2, server_default="2")
     engine_version: Mapped[str | None] = mapped_column(String(64))
     runner: Mapped[AnalysisRunner] = mapped_column(
         str_enum(AnalysisRunner, "analysis_runner"),

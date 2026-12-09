@@ -37,6 +37,13 @@ export const review: Dict["review"] = {
   runnerBrowser: "Browser",
   runnerServerHint: "Full Stockfish 19 in Docker on this computer, usually under a minute.",
   runnerBrowserHint: "Free: Stockfish 19 lite runs on your computer. Keep this tab open.",
+  modeLabel: "Analysis depth",
+  modes: { fast: "Fast", balanced: "Balanced", max: "Max" },
+  modeHints: {
+    fast: "Maximum speed: lower depth, several times faster. Subtle moves (like sacrifices) may go unmarked.",
+    balanced: "A balance of speed and accuracy — fine for most games.",
+    max: "Maximum accuracy: higher depth and three lines. Slower, but finds brilliant and only-moves more reliably.",
+  },
   runningBrowser: "Stockfish is analyzing in your browser. Keep this tab open.",
   cancel: "Stop",
   browserEngineFailed: "Couldn't start the in-browser engine — try Docker instead.",
