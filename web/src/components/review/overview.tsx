@@ -146,7 +146,7 @@ export function Overview({ game, analysis }: { game: GameDetail; analysis: Analy
       {game.clock && <TimeRows clock={game.clock} analysis={analysis} />}
       {analysis.engine_version && (
         <p className="pt-2 text-xs font-semibold text-muted">
-          {t.review.engineNote(analysis.engine_version, analysis.runner, analysis.depth)}
+          {t.review.engineNote(analysis.engine_version, analysis.runner, analysis.depth, analysis.multipv)}
         </p>
       )}
     </div>

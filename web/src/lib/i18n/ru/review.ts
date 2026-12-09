@@ -34,8 +34,12 @@ export const review = {
   runningBrowser: "Stockfish считает в вашем браузере. Не закрывайте вкладку.",
   cancel: "Остановить",
   browserEngineFailed: "Не удалось запустить движок в браузере — попробуйте в Docker.",
-  engineNote: (engine: string, runner: "server" | "browser", depth: number) =>
-    `${engine} · ${runner === "browser" ? "в браузере" : "в Docker"} · глубина ${depth}`,
+  engineNote: (engine: string, runner: "server" | "browser", depth: number, multipv: number) =>
+    `${engine} · ${runner === "browser" ? "в браузере" : "в Docker"} · глубина ${depth} · ${multipv} лин.`,
+  analysedAt: (depth: number, multipv: number, mode: string | null) =>
+    `Разбор посчитан на глубине ${depth}, линий: ${multipv}${mode ? ` (${mode})` : ""}`,
+  reanalyze: "Пересчитать",
+  alreadyThisMode: "Уже посчитано в этом режиме",
   // Обзор партии.
   players: "Игроки",
   accuracy: "Точность",

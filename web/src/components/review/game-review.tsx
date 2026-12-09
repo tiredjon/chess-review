@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { shownAccuracy } from "@/lib/accuracy";
 import { api, ApiError, codeText } from "@/lib/api";
 import { pliesFromMoves, pliesFromPgn, START_FEN } from "@/lib/chess";
@@ -17,7 +17,7 @@ import {
 } from "@/lib/format";
 import { ANALYSIS_MODES, useAnalysisMode, useAnalysisSource, type AnalysisMode, type EngineSource } from "@/lib/engine/preference";
 import { useI18n } from "@/lib/i18n/use-i18n";
-import type { Color, GameDetail } from "@/lib/types";
+import type { AnalysisOut, Color, EngineConfig, GameDetail } from "@/lib/types";
 import { PlayerAvatar } from "../player-avatar";
 import { Button, ErrorText } from "../ui";
 import { EngineSourceSwitch } from "./move-panel";
@@ -103,6 +103,21 @@ function LoadedGame({
 
   const subtitle = useGameSubtitle(game);
 
+  const running = state?.status === "queued" || state?.status === "running";
+  const statusProps = {
+    state,
+    starting,
+    error: startError,
+    source,
+    onSource: setSource,
+    mode,
+    onMode: setMode,
+    onStart: () => void start(source, mode),
+    onCancel: cancel,
+  };
+  const status = <AnalysisStatus {...statusProps} />;
+  const reanalyze = analysis && <Reanalyze analysis={analysis} running={running} {...statusProps} />;
+
   return (
     <>
       <h1 className="sr-only">
@@ -117,25 +132,15 @@ function LoadedGame({
         clock={game.clock}
         subtitle={subtitle}
         actions={<ShareButton gameId={game.id} />}
-        status={
-          <AnalysisStatus
-            state={state}
-            starting={starting}
-            error={startError}
-            source={source}
-            onSource={setSource}
-            mode={mode}
-            onMode={setMode}
-            onStart={() => void start(source, mode)}
-            onCancel={cancel}
-          />
-        }
+        status={status}
         overview={
           analysis && (
             <>
+              {running && reanalyze}
               <GameSummary analysisId={analysis.id} />
               <Overview game={game} analysis={analysis} />
               <TrainLine game={game} analysis={analysis} />
+              {!running && reanalyze}
             </>
           )
         }
@@ -260,6 +265,29 @@ function AnalysisStatus({
           : t.review.notAnalyzed}
       </CoachBubble>
       <ErrorText>{error}</ErrorText>
+      <RunSettings source={source} onSource={onSource} mode={mode} onMode={onMode} />
+      <Button size="lg" onClick={onStart} disabled={starting}>
+        {starting ? t.review.starting : failed ? t.review.restart : t.review.start}
+      </Button>
+    </div>
+  );
+}
+
+/** Где считать (Docker / браузер) и режим анализа (глубина) — перед запуском и пересчётом. */
+function RunSettings({
+  source,
+  onSource,
+  mode,
+  onMode,
+}: {
+  source: EngineSource;
+  onSource: (source: EngineSource) => void;
+  mode: AnalysisMode;
+  onMode: (mode: AnalysisMode) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <>
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold uppercase tracking-wide text-muted">{t.review.runnerLabel}</span>
@@ -296,8 +324,46 @@ function AnalysisStatus({
         </div>
         <p className="text-xs font-semibold text-muted">{t.review.modeHints[mode]}</p>
       </div>
-      <Button size="lg" onClick={onStart} disabled={starting}>
-        {starting ? t.review.starting : failed ? t.review.restart : t.review.start}
+    </>
+  );
+}
+
+/** Режим по глубине и числу линий анализа (`null` — не совпадает ни с одним пресетом). */
+function modeOf(config: EngineConfig | null, analysis: { depth: number; multipv: number }): AnalysisMode | null {
+  if (!config) return null;
+  return ANALYSIS_MODES.find((m) => config.presets[m].depth === analysis.depth && config.presets[m].multipv === analysis.multipv) ?? null;
+}
+
+/** Глубина текущего разбора и пересчёт в другом режиме (или идущий пересчёт с прогрессом). */
+function Reanalyze({
+  analysis,
+  running,
+  ...status
+}: {
+  analysis: AnalysisOut;
+  running: boolean;
+} & ComponentProps<typeof AnalysisStatus>) {
+  const { t } = useI18n();
+  const [config, setConfig] = useState<EngineConfig | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.engineConfig().then((c) => live && setConfig(c), () => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  const current = modeOf(config, analysis);
+  if (running) return <AnalysisStatus {...status} />;
+  const same = current !== null && current === status.mode;
+  return (
+    <div className="flex flex-col gap-3 rounded-xl bg-sunken p-3">
+      <p className="text-sm font-bold text-soft">
+        {t.review.analysedAt(analysis.depth, analysis.multipv, current ? t.review.modes[current] : null)}
+      </p>
+      <RunSettings source={status.source} onSource={status.onSource} mode={status.mode} onMode={status.onMode} />
+      <ErrorText>{status.error}</ErrorText>
+      <Button variant="raised" onClick={status.onStart} disabled={status.starting || same}>
+        {status.starting ? t.review.starting : same ? t.review.alreadyThisMode : t.review.reanalyze}
       </Button>
     </div>
   );

@@ -47,8 +47,12 @@ export const review: Dict["review"] = {
   runningBrowser: "Stockfish is analyzing in your browser. Keep this tab open.",
   cancel: "Stop",
   browserEngineFailed: "Couldn't start the in-browser engine — try Docker instead.",
-  engineNote: (engine, runner, depth) =>
-    `${engine} · ${runner === "browser" ? "in browser" : "in Docker"} · depth ${depth}`,
+  engineNote: (engine, runner, depth, multipv) =>
+    `${engine} · ${runner === "browser" ? "in browser" : "in Docker"} · depth ${depth} · ${multipv} lines`,
+  analysedAt: (depth, multipv, mode) =>
+    `Analysed at depth ${depth}, ${multipv} lines${mode ? ` (${mode})` : ""}`,
+  reanalyze: "Re-analyse",
+  alreadyThisMode: "Already analysed in this mode",
   startFailed: "Couldn't start the analysis",
   players: "Players",
   accuracy: "Accuracy",

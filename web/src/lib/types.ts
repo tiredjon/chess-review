@@ -24,6 +24,8 @@ export type AnalysisSummary = {
   id: string;
   status: JobStatus;
   depth: number;
+  /** Сколько линий считал движок (режим анализа). */
+  multipv: number;
   /** Где считались оценки: воркер или Stockfish WASM в браузере (сессия 11). */
   runner: "server" | "browser";
   /** Точность по формуле Lichess. */
