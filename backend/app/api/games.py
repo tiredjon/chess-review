@@ -90,7 +90,7 @@ def _after_cursor(stmt: Select[Game], cursor: str) -> Select[Game]:
 
 
 @router.get("/games")
-async def list_games(
+async def list_games(  # noqa: PLR0917 — query-параметры фильтров
     session: SessionDep,
     user: CurrentUser,
     cursor: str | None = None,

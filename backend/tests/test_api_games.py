@@ -239,7 +239,9 @@ async def test_list_games_filters_outcome_color_and_search(
     try:
         # Алиса белыми выиграла; чёрными против той же партии — проиграла.
         await import_pgn(client, dated_game("Alice", "2024.05.05"))
-        black_loss = dated_game("Bob", "2024.05.06").replace('[Black "Opponent"]', '[Black "Alice"]')
+        black_loss = dated_game("Bob", "2024.05.06").replace(
+            '[Black "Opponent"]', '[Black "Alice"]'
+        )
         await import_pgn(client, black_loss)
         await import_pgn(client, OPERA)
 
