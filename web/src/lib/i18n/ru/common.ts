@@ -52,6 +52,10 @@ export const common = {
     enterShort: "Фокус",
     exitShort: "Выйти",
   },
+  errorBoundary: {
+    title: "Что-то пошло не так",
+    home: "На главную",
+  },
   actions: {
     retry: "Повторить",
     save: "Сохранить",

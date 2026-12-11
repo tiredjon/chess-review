@@ -6,11 +6,11 @@ import binascii
 import json
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 import structlog
 from fastapi import APIRouter, Body, Query, Response, status
-from sqlalchemy import Select, and_, or_, select
+from sqlalchemy import Select, and_, func, or_, select
 
 from app.api.analyses import analysis_out, latest_analyses
 from app.api.deps import ArqDep, CurrentUser, RedisDep, SessionDep, SettingsDep
@@ -25,7 +25,7 @@ from app.api.schemas import (
     GamePage,
     PgnImportIn,
 )
-from app.db.models import Analysis, AnalysisRunner, AnalysisStatus, Game, GameSource
+from app.db.models import Analysis, AnalysisRunner, AnalysisStatus, Color, Game, GameSource
 from app.importers.pgn import PgnError, parse_pgn
 from app.importers.store import save_games
 from app.workers.analysis import enqueue_analysis
@@ -96,11 +96,39 @@ async def list_games(
     cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     source: GameSource | None = None,
+    outcome: Literal["win", "draw", "loss"] | None = None,
+    color: Color | None = None,
+    q: Annotated[str | None, Query(max_length=80)] = None,
 ) -> GamePage:
-    """Партии пользователя, новые первыми; партии без даты — в конце."""
+    """Партии пользователя, новые первыми; партии без даты — в конце.
+
+    Фильтры: площадка, исход для пользователя, цвет, поиск `q` по соперникам и дебюту."""
     stmt = select(Game).where(Game.user_id == user.id)
     if source is not None:
         stmt = stmt.where(Game.source == source)
+    if color is not None:
+        stmt = stmt.where(Game.user_color == color)
+    if outcome == "draw":
+        stmt = stmt.where(Game.result == "1/2-1/2")
+    elif outcome is not None:
+        won = "1-0" if outcome == "win" else "0-1"
+        lost = "0-1" if outcome == "win" else "1-0"
+        stmt = stmt.where(
+            or_(
+                and_(Game.user_color == Color.WHITE, Game.result == won),
+                and_(Game.user_color == Color.BLACK, Game.result == lost),
+            )
+        )
+    if q and (term := q.strip()):
+        like = f"%{term.lower().replace('%', '').replace('_', '')}%"
+        stmt = stmt.where(
+            or_(
+                func.lower(Game.white).like(like),
+                func.lower(Game.black).like(like),
+                func.lower(func.coalesce(Game.opening_name, "")).like(like),
+                func.lower(func.coalesce(Game.opening_eco, "")).like(like),
+            )
+        )
     if cursor:
         stmt = _after_cursor(stmt, cursor)
     stmt = stmt.order_by(Game.played_at.desc().nulls_last(), Game.id.desc()).limit(limit + 1)
