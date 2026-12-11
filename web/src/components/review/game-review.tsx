@@ -22,6 +22,7 @@ import { PlayerAvatar } from "../player-avatar";
 import { Button, ErrorText } from "../ui";
 import { EngineSourceSwitch } from "./move-panel";
 import { Overview } from "./overview";
+import { ExportButton } from "./export-button";
 import { ShareButton } from "./share-button";
 import { Review } from "./review";
 import { TrainLine } from "./train-line";
@@ -115,7 +116,12 @@ function LoadedGame({
         player={(color) => <PlayerBar game={game} color={color} />}
         clock={game.clock}
         subtitle={subtitle}
-        actions={<ShareButton gameId={game.id} />}
+        actions={
+          <>
+            <ExportButton pgn={game.pgn} white={game.white} black={game.black} />
+            <ShareButton gameId={game.id} />
+          </>
+        }
         status={
           <AnalysisStatus
             state={state}

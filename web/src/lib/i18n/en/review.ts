@@ -94,6 +94,13 @@ export const review: Dict["review"] = {
     hint: "A course on this line: position ideas, master replies, trainer.",
     error: "Could not create the course",
   },
+  export: {
+    button: "Export PGN",
+    title: "Export game",
+    copy: "Copy PGN",
+    copied: "Copied",
+    download: "Download .pgn",
+  },
   share: {
     button: "Share",
     title: "Link to this review",
