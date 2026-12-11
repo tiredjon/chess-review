@@ -18,8 +18,8 @@ export default function GamesPage({ searchParams }: PageProps<"/games">) {
             const filters = parseFilters(params, SOURCES);
             return (
               <div className="flex flex-col gap-4">
-                <GamesFilterBar key={filtersHref(filters)} filters={filters} />
-                <GamesList key={filtersHref(filters)} filters={filters} />
+                <GamesFilterBar key={`bar${filtersHref(filters)}`} filters={filters} />
+                <GamesList key={`list${filtersHref(filters)}`} filters={filters} />
               </div>
             );
           })}
