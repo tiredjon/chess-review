@@ -94,6 +94,14 @@ export const review: Dict["review"] = {
     hint: "A course on this line: position ideas, master replies, trainer.",
     error: "Could not create the course",
   },
+  shortcuts: {
+    title: "Keyboard shortcuts",
+    step: "Previous / next move",
+    edges: "To start / to end",
+    flip: "Flip the board",
+    sound: "Sound on / off",
+    back: "Leave the line or exploration",
+  },
   export: {
     button: "Export PGN",
     title: "Export game",

@@ -1,5 +1,6 @@
 "use client";
 
+import { ShortcutsHelp } from "./shortcuts-help";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "@/lib/api";
 import { CLASS_COLORS, displayClass } from "@/lib/classes";
@@ -653,6 +654,7 @@ export function Review({
             <p className="truncate text-xs font-semibold text-muted">{subtitle}</p>
           </div>
           {actions}
+          <ShortcutsHelp />
           <button
             type="button"
             onClick={toggleMuted}
