@@ -157,10 +157,20 @@ export const api = {
     post<ImportJob>("/imports/chesscom", { username, months }),
   importJob: (jobId: string) => request<ImportJob>(`/imports/${jobId}`),
 
-  games: (params: { cursor?: string | null; source?: GameSource | null; limit?: number }) => {
+  games: (params: {
+    cursor?: string | null;
+    source?: GameSource | null;
+    outcome?: "win" | "draw" | "loss" | null;
+    color?: "white" | "black" | null;
+    q?: string | null;
+    limit?: number;
+  }) => {
     const query = new URLSearchParams();
     if (params.cursor) query.set("cursor", params.cursor);
     if (params.source) query.set("source", params.source);
+    if (params.outcome) query.set("outcome", params.outcome);
+    if (params.color) query.set("color", params.color);
+    if (params.q?.trim()) query.set("q", params.q.trim());
     if (params.limit) query.set("limit", String(params.limit));
     const qs = query.toString();
     return request<GamePage>(`/games${qs ? `?${qs}` : ""}`);

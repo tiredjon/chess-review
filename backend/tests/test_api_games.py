@@ -226,3 +226,44 @@ async def test_game_rating_from_accuracy(client: AsyncClient, db: Database) -> N
         "black": game_rating(71.37, "rapid", rating=1800, opponent_rating=900),
     }
     assert rated["game_rating"] != detail["game_rating"]
+
+
+async def test_list_games_filters_outcome_color_and_search(
+    client: AsyncClient, db: Database, settings: Settings
+) -> None:
+    async with db.sessionmaker() as session:
+        await session.execute(
+            update(User).where(User.id == settings.default_user_id).values(lichess_username="alice")
+        )
+        await session.commit()
+    try:
+        # Алиса белыми выиграла; чёрными против той же партии — проиграла.
+        await import_pgn(client, dated_game("Alice", "2024.05.05"))
+        black_loss = dated_game("Bob", "2024.05.06").replace(
+            '[Black "Opponent"]', '[Black "Alice"]'
+        )
+        await import_pgn(client, black_loss)
+        await import_pgn(client, OPERA)
+
+        async def ids(**params: str) -> list[str]:
+            response = await client.get("/api/v1/games", params=params)
+            assert response.status_code == 200, response.text
+            return [g["white"] for g in response.json()["items"]]
+
+        assert await ids(outcome="win") == ["Alice"]
+        assert await ids(outcome="loss") == ["Bob"]
+        assert await ids(outcome="draw") == []
+        assert await ids(color="black") == ["Bob"]
+        assert await ids(q="morphy") == ["Paul Morphy"]
+        assert await ids(q="philidor") == ["Paul Morphy"]
+        assert sorted(await ids(q="alice")) == ["Alice", "Bob"]
+        assert await ids(q="alice", outcome="win", color="white") == ["Alice"]
+        assert (await client.get("/api/v1/games", params={"outcome": "bad"})).status_code == 422
+    finally:
+        async with db.sessionmaker() as session:
+            await session.execute(
+                update(User)
+                .where(User.id == settings.default_user_id)
+                .values(lichess_username=None)
+            )
+            await session.commit()

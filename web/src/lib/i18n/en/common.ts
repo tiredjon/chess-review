@@ -46,6 +46,10 @@ export const common: Dict["common"] = {
     enterShort: "Focus",
     exitShort: "Exit",
   },
+  errorBoundary: {
+    title: "Something went wrong",
+    home: "Back to home",
+  },
   actions: {
     retry: "Retry",
     save: "Save",

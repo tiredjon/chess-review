@@ -1,14 +1,12 @@
 import { Suspense } from "react";
-import { GamesHeader, GamesList, SourceFilter } from "@/components/games-list";
+import { GamesFilterBar, GamesHeader, GamesList } from "@/components/games-list";
 import { GamesTableSkeleton } from "@/components/games-table";
 import { Panel } from "@/components/ui";
 import { SOURCE_NAMES } from "@/lib/format";
+import { filtersHref, parseFilters } from "@/lib/games-filters";
 import type { GameSource } from "@/lib/types";
 
 const SOURCES = Object.keys(SOURCE_NAMES) as GameSource[];
-
-const parseSource = (value: string | string[] | undefined): GameSource | null =>
-  SOURCES.find((source) => source === value) ?? null;
 
 export default function GamesPage({ searchParams }: PageProps<"/games">) {
   return (
@@ -17,11 +15,11 @@ export default function GamesPage({ searchParams }: PageProps<"/games">) {
       <Panel>
         <Suspense fallback={<GamesTableSkeleton />}>
           {searchParams.then((params) => {
-            const source = parseSource(params.source);
+            const filters = parseFilters(params, SOURCES);
             return (
               <div className="flex flex-col gap-4">
-                <SourceFilter current={source} />
-                <GamesList key={source ?? "all"} source={source} />
+                <GamesFilterBar key={`bar${filtersHref(filters)}`} filters={filters} />
+                <GamesList key={`list${filtersHref(filters)}`} filters={filters} />
               </div>
             );
           })}
