@@ -1,8 +1,9 @@
 "use client";
 
-// Страница /play/tamerlane: выбор соперника (бот трёх уровней или двое за одной доской) и цвета → партия.
+// Страница /play/tamerlane: выбор соперника (восемь ботов или двое за одной доской) и цвета → партия.
 // Выбор — в localStorage, идущая партия — в sessionStorage (ходы проигрываются заново при загрузке).
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import type { Dict } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import {
@@ -21,7 +22,15 @@ import {
   squareName,
   typeOf,
   KING,
+  KNIGHT,
+  ROOK,
+  GIRAFFE,
+  VIZIER,
+  CAMEL,
+  PICKET,
+  PRINCE,
   colorOf,
+  type PieceType,
   type BotLevel,
   type Color,
   type Move,
@@ -39,6 +48,13 @@ type Saved = { id: string; setup: Setup; moves: Move[]; resigned: Color | null }
 const SETUP_KEY = "chess-review:tamerlane:setup";
 const GAME_KEY = "chess-review:tamerlane:game";
 const DEFAULT_SETUP: Setup = { opponent: 2, color: "w" };
+const botName = (t: Dict, opponent: Opponent) => (opponent === "human" ? t.tamerlane.human.name : t.tamerlane.bots[opponent].name);
+/** Фигура-аватар бота на экране выбора. */
+const BOT_AVATARS: Record<BotLevel, PieceType> = { 1: PAWN, 2: KNIGHT, 3: ROOK, 4: GIRAFFE, 5: VIZIER, 6: CAMEL, 7: PICKET, 8: PRINCE };
+const avatar = (opponent: Opponent) => {
+  const type = opponent === "human" ? KING : BOT_AVATARS[opponent];
+  return makePiece("w", type, type === PAWN ? PAWN : 0);
+};
 const OPPONENTS: Opponent[] = [...BOT_LEVELS, "human"];
 // Доска 13×10 (с цитаделями): по высоте экрана ширина — 1,3 высоты.
 const BOARD_WIDTH = { maxWidth: "min(100%, calc((100dvh - 11rem) * 1.3))" };
@@ -160,12 +176,26 @@ function SetupPanel({ setup, onChange, onStart }: { setup: Setup; onChange: (nex
                     setup.opponent === opponent ? "bg-raised text-ink ring-2 ring-green ring-inset" : "bg-raised/60 text-soft hover:bg-raised hover:text-ink"
                   }`}
                 >
-                  <span className="block text-sm font-extrabold">{t.tamerlane.opponents[opponent]}</span>
-                  <span className="block text-xs text-muted">{t.tamerlane.opponentHints[opponent]}</span>
+                  <span className="flex items-center gap-2.5">
+                    <span className="h-9 w-9 shrink-0">
+                      <PieceToken piece={avatar(opponent)} />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-extrabold">
+                        {opponent === "human" ? t.tamerlane.human.name : t.tamerlane.bots[opponent].name}
+                        {opponent !== "human" && <span className="ml-2 text-xs font-semibold text-muted">{t.tamerlane.bots[opponent].tag}</span>}
+                      </span>
+                      <span className="block text-xs text-muted">{opponent === "human" ? t.tamerlane.human.hint : t.tamerlane.bots[opponent].hint}</span>
+                    </span>
+                  </span>
                 </button>
               ))}
             </div>
           </div>
+          <Link href="/play/tamerlane/learn" className="rounded-lg bg-raised/60 px-3 py-2 hover:bg-raised">
+            <span className="block text-sm font-extrabold text-ink">{t.tamerlane.learn.link}</span>
+            <span className="block text-xs text-muted">{t.tamerlane.learn.linkHint}</span>
+          </Link>
           <Rules />
         </div>
 
@@ -372,7 +402,7 @@ function TamerlaneGame({
   const last = line.moves[line.moves.length - 1] ?? null;
   const selectedInfo = selected !== null && current.board[selected] ? describePiece(t, current.board[selected]) : null;
   const sideName = (color: Color) =>
-    setup.opponent === "human" ? t.tamerlane.colors[color] : color === setup.color ? t.play.you : `${t.tamerlane.botName} · ${t.tamerlane.opponents[setup.opponent]}`;
+    setup.opponent === "human" ? t.tamerlane.colors[color] : color === setup.color ? t.play.you : `${botName(t, setup.opponent)} · ${t.tamerlane.bots[setup.opponent].tag}`;
 
   let headline: string;
   if (result) {

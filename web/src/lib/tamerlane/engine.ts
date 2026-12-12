@@ -416,8 +416,12 @@ export const VALUES: Record<PieceType, number> = {
   [PAWN]: 100,
 };
 
+/** Характер бота: множители к позиционным слагаемым оценки (1 — нейтрально). */
+export type BotStyle = { advance: number; centre: number; shelter: number };
+const NEUTRAL: BotStyle = { advance: 1, centre: 1, shelter: 1 };
+
 /** Оценка с точки зрения стороны, чей ход. */
-export function evaluate(state: State): number {
+export function evaluate(state: State, style: BotStyle = NEUTRAL): number {
   let score = 0;
   for (let sq = 0; sq < 110; sq++) {
     const piece = state.board[sq];
@@ -427,9 +431,9 @@ export function evaluate(state: State): number {
     const x = xOf(sq);
     const y = yOf(sq);
     let value = VALUES[type];
-    if (type === PAWN) value += (white ? y - 2 : 7 - y) * 8;
-    else if (type === KING) value -= (white ? y : 9 - y) * 6; // шах держится дома
-    else value += 12 - 3 * (Math.abs(x - 5) + Math.abs(y - 4.5)) / 2;
+    if (type === PAWN) value += (white ? y - 2 : 7 - y) * 8 * style.advance;
+    else if (type === KING) value -= (white ? y : 9 - y) * 6 * style.shelter; // шах держится дома
+    else value += (12 - 3 * (Math.abs(x - 5) + Math.abs(y - 4.5)) / 2) * style.centre;
     score += white ? value : -value;
   }
   return state.turn === "w" ? score : -score;
@@ -439,7 +443,7 @@ const MATE = 100_000;
 
 class Timeout extends Error {}
 
-type SearchContext = { deadline: number; nodes: number };
+type SearchContext = { deadline: number; nodes: number; style: BotStyle };
 
 function orderMoves(state: State, moves: Move[], first: Move | null): Move[] {
   const weight = (move: Move) => {
@@ -452,7 +456,7 @@ function orderMoves(state: State, moves: Move[], first: Move | null): Move[] {
 
 function quiesce(state: State, alpha: number, beta: number, ctx: SearchContext, depth: number): number {
   tick(ctx);
-  const stand = evaluate(state);
+  const stand = evaluate(state, ctx.style);
   if (stand >= beta || depth <= 0) return stand;
   if (stand > alpha) alpha = stand;
   const captures = legalMoves(state).filter((move) => !move.swap && state.board[move.to] !== 0);
@@ -486,14 +490,27 @@ function search(state: State, depth: number, alpha: number, beta: number, ply: n
   return best;
 }
 
-export type BotLevel = 1 | 2 | 3;
-export const BOT_LEVELS: BotLevel[] = [1, 2, 3];
+export type BotLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export const BOT_LEVELS: BotLevel[] = [1, 2, 3, 4, 5, 6, 7, 8];
 
-/** Глубина, лимит времени и «шум» оценки (слабым уровням — ошибки по-человечески). */
-const LEVELS: Record<BotLevel, { depth: number; ms: number; noise: number }> = {
-  1: { depth: 1, ms: 400, noise: 160 },
-  2: { depth: 2, ms: 1200, noise: 40 },
-  3: { depth: 6, ms: 1800, noise: 0 },
+/**
+ * Глубина, лимит времени, «шум» оценки (слабым — ошибки по-человечески) и характер.
+ * Уровни 1–3 — прежние «Новичок / Любитель / Сильный»; 4–8 — именные боты с манерой игры.
+ */
+export const LEVELS: Record<BotLevel, { depth: number; ms: number; noise: number; style: BotStyle }> = {
+  1: { depth: 1, ms: 400, noise: 160, style: NEUTRAL },
+  2: { depth: 2, ms: 1200, noise: 40, style: NEUTRAL },
+  3: { depth: 6, ms: 1800, noise: 0, style: NEUTRAL },
+  // Нападающий: гонит пешки и фигуры вперёд, мало заботится о своём шахе.
+  4: { depth: 2, ms: 1000, noise: 70, style: { advance: 2, centre: 1.6, shelter: 0.3 } },
+  // Осторожный: держит шаха дома и считает чуть глубже.
+  5: { depth: 3, ms: 1200, noise: 30, style: { advance: 0.5, centre: 0.8, shelter: 2.5 } },
+  // Стратег: центр и порядок, ошибается редко.
+  6: { depth: 4, ms: 1500, noise: 15, style: { advance: 1, centre: 2, shelter: 1.2 } },
+  // Агрессивный и сильный.
+  7: { depth: 5, ms: 2200, noise: 8, style: { advance: 1.8, centre: 1.4, shelter: 0.6 } },
+  // Самый сильный: глубокий поиск без шума.
+  8: { depth: 9, ms: 3500, noise: 0, style: NEUTRAL },
 };
 
 /** Ход бота: итеративное углубление с лимитом времени. null — ходов нет. */
@@ -501,8 +518,8 @@ export function chooseMove(state: State, level: BotLevel, random: () => number =
   const moves = legalMoves(state);
   if (moves.length === 0) return null;
   if (moves.length === 1) return moves[0];
-  const { depth: maxDepth, ms, noise } = LEVELS[level];
-  const ctx: SearchContext = { deadline: Date.now() + ms, nodes: 0 };
+  const { depth: maxDepth, ms, noise, style } = LEVELS[level];
+  const ctx: SearchContext = { deadline: Date.now() + ms, nodes: 0, style };
   const jitter = new Map(moves.map((move) => [move, (random() - 0.5) * 2 * noise]));
   let bestMove = moves[0];
   for (let depth = 1; depth <= maxDepth; depth++) {
