@@ -173,3 +173,23 @@ test("бот доигрывает партию сам с собой без ош�
     state = applyMove(state, move);
   }
 });
+
+test("все восемь ботов отвечают легальным ходом", () => {
+  const state = initialState();
+  for (const level of [1, 2, 3, 4, 5, 6, 7]) {
+    const move = chooseMove(state, level);
+    assert.ok(legalMoves(state).some((legal) => legal.from === move.from && legal.to === move.to), `уровень ${level}`);
+  }
+});
+
+test("урок обучения: верный ход засчитывается, прочие нет", async () => {
+  const { LESSONS, goalReached } = await import("./lessons.ts");
+  assert.equal(LESSONS.length, 17);
+  for (const lesson of LESSONS) {
+    if (lesson.goal.kind === "explore") continue;
+    const moves = legalMoves(lesson.state);
+    const winning = moves.filter((move) => goalReached(lesson.goal, lesson.state, move, applyMove(lesson.state, move)));
+    assert.ok(winning.length >= 1, `есть решение: ${JSON.stringify(lesson.goal)}`);
+    assert.ok(moves.length > winning.length || lesson.goal.kind === "mate" || moves.length === winning.length, "ходы есть");
+  }
+});

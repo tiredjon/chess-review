@@ -82,12 +82,14 @@ export type BoardProps = {
   swapTargets: Set<number>;
   lastMove: { from: number; to: number } | null;
   checkSquare: number;
+  /** Клетки-цели (в обучении): подсвечены зелёным кольцом. */
+  marks?: Set<number>;
   onSquare: (sq: number) => void;
 };
 
 const FILE_NAMES = "abcdefghijk";
 
-export function TamerlaneBoard({ board, orientation, selected, targets, swapTargets, lastMove, checkSquare, onSquare }: BoardProps) {
+export function TamerlaneBoard({ board, orientation, selected, targets, swapTargets, lastMove, checkSquare, marks, onSquare }: BoardProps) {
   const { t } = useI18n();
   const cells = [];
   // 13 столбцов: цитадель, 11 вертикалей, цитадель.
@@ -138,6 +140,7 @@ export function TamerlaneBoard({ board, orientation, selected, targets, swapTarg
             ) : (
               <span className="pointer-events-none absolute inset-[36%] rounded-full bg-black/25" />
             ))}
+          {marks?.has(sq) && <span className="pointer-events-none absolute inset-[6%] rounded-full border-[0.3em] border-green" />}
           {swapTargets.has(sq) && <span className="pointer-events-none absolute inset-[4%] rounded-full border-[0.35em] border-sky-500/80" />}
         </button>,
       );
